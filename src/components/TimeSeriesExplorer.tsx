@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Area,
   AreaChart,
@@ -20,6 +21,9 @@ import { useLanguage } from '../i18n/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 
 type ChartStyle = 'area' | 'bar';
+
+const EASE_OUT = [0.16, 1, 0.3, 1] as const;
+const TAB_SPRING = { type: 'spring' as const, stiffness: 440, damping: 34 };
 
 interface CustomTooltipProps {
   active?: boolean;
@@ -113,6 +117,8 @@ export default function TimeSeriesExplorer() {
       ? dataset.secondaryUnit
       : dataset.unit;
 
+  const chartTransitionKey = `${dataset.id}-${chartStyle}-${activeMetricView}-${showProjection ? 'proj' : 'hist'}`;
+
   const handleSelectDataset = (id: string) => {
     setSelectedDatasetId(id);
     setMetricView('primary');
@@ -124,7 +130,12 @@ export default function TimeSeriesExplorer() {
       id="time-series"
       className="py-14 lg:py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
     >
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, ease: EASE_OUT }}
+        className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800"
+      >
         <div>
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
             {t.sections.timeSeriesKicker}
@@ -134,7 +145,7 @@ export default function TimeSeriesExplorer() {
           </h2>
         </div>
 
-        {/* Dataset selector buttons */}
+        {/* Dataset selector buttons with sliding Framer Motion highlight */}
         <div
           role="tablist"
           aria-label="Select time-series indicator"
@@ -149,67 +160,92 @@ export default function TimeSeriesExplorer() {
                 role="tab"
                 aria-selected={isSelected}
                 onClick={() => handleSelectDataset(item.id)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA] ${
+                className={`relative px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA] ${
                   isSelected
-                    ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-slate-50 shadow-xs'
+                    ? 'text-slate-950 dark:text-slate-50'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                 }`}
               >
-                {item.shortLabel}
+                {isSelected && (
+                  <motion.span
+                    layoutId="ts-dataset-active-bg"
+                    transition={TAB_SPRING}
+                    className="absolute inset-0 bg-white dark:bg-slate-700 rounded-md shadow-xs"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10">{item.shortLabel}</span>
               </button>
             );
           })}
         </div>
-      </div>
+      </motion.div>
 
       {/* Main Chart + Editorial Side Panel */}
       <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
         {/* Chart Canvas (8 cols) */}
-        <div className="lg:col-span-8 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 flex flex-col justify-between">
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.38, delay: 0.06, ease: EASE_OUT }}
+          className="lg:col-span-8 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 flex flex-col justify-between"
+        >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-            <div>
-              <h3 className="text-base sm:text-lg font-semibold text-slate-950 dark:text-slate-50">
-                {dataset.title}
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Active series:{' '}
-                <span className="text-slate-700 dark:text-slate-200 font-medium">
-                  {activeLabel}
-                </span>
-              </p>
-            </div>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={`${dataset.id}-${activeMetricView}-header`}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.2, ease: EASE_OUT }}
+              >
+                <h3 className="text-base sm:text-lg font-semibold text-slate-950 dark:text-slate-50">
+                  {dataset.title}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Active series:{' '}
+                  <span className="text-slate-700 dark:text-slate-200 font-medium">
+                    {activeLabel}
+                  </span>
+                </p>
+              </motion.div>
+            </AnimatePresence>
 
             <div className="flex flex-wrap items-center gap-2">
               {hasSecondary && (
                 <div className="inline-flex items-center p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg">
-                  <button
-                    type="button"
-                    onClick={() => setMetricView('primary')}
-                    className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                      activeMetricView === 'primary'
-                        ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-slate-50 shadow-xs'
-                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    Primary
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMetricView('secondary')}
-                    className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                      activeMetricView === 'secondary'
-                        ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-slate-50 shadow-xs'
-                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    Secondary
-                  </button>
+                  {(['primary', 'secondary'] as const).map((view) => {
+                    const isSelected = activeMetricView === view;
+                    return (
+                      <button
+                        key={view}
+                        type="button"
+                        onClick={() => setMetricView(view)}
+                        className={`relative px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                          isSelected
+                            ? 'text-slate-950 dark:text-slate-50'
+                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        {isSelected && (
+                          <motion.span
+                            layoutId="ts-metric-active-bg"
+                            transition={TAB_SPRING}
+                            className="absolute inset-0 bg-white dark:bg-slate-700 rounded-md shadow-xs"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className="relative z-10 capitalize">{view}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
 
               {hasProjection && (
-                <button
+                <motion.button
                   type="button"
+                  whileTap={{ scale: 0.97 }}
                   onClick={() => setShowProjection((prev) => !prev)}
                   className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
                     showProjection
@@ -218,144 +254,181 @@ export default function TimeSeriesExplorer() {
                   }`}
                 >
                   {showProjection ? 'Showing 2030 Target' : '+ Include 2030 Target'}
-                </button>
+                </motion.button>
               )}
 
               <div className="inline-flex items-center p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg">
-                <button
-                  type="button"
-                  onClick={() => setChartStyle('area')}
-                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                    chartStyle === 'area'
-                      ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-slate-50 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  Trend
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setChartStyle('bar')}
-                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                    chartStyle === 'bar'
-                      ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-slate-50 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  Bars
-                </button>
+                {(
+                  [
+                    { id: 'area', label: 'Trend' },
+                    { id: 'bar', label: 'Bars' },
+                  ] as const
+                ).map((styleOpt) => {
+                  const isSelected = chartStyle === styleOpt.id;
+                  return (
+                    <button
+                      key={styleOpt.id}
+                      type="button"
+                      onClick={() => setChartStyle(styleOpt.id)}
+                      className={`relative px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                        isSelected
+                          ? 'text-slate-950 dark:text-slate-50'
+                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      {isSelected && (
+                        <motion.span
+                          layoutId="ts-style-active-bg"
+                          transition={TAB_SPRING}
+                          className="absolute inset-0 bg-white dark:bg-slate-700 rounded-md shadow-xs"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span className="relative z-10">{styleOpt.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
 
-          {/* Chart Viewport */}
+          {/* Chart Viewport with AnimatePresence transition */}
           <div className="w-full h-[300px] sm:h-[340px]">
-            <ResponsiveContainer width="100%" height="100%">
-              {chartStyle === 'area' ? (
-                <AreaChart
-                  data={chartData}
-                  margin={{ top: 10, right: 16, left: 4, bottom: 4 }}
-                >
-                  <defs>
-                    <linearGradient
-                      id={`grad-${dataset.id}`}
-                      x1="0"
-                      y1="0"
-                      x2="0"
-                      y2="1"
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={chartTransitionKey}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.24, ease: EASE_OUT }}
+                className="w-full h-full"
+              >
+                <ResponsiveContainer width="100%" height="100%">
+                  {chartStyle === 'area' ? (
+                    <AreaChart
+                      data={chartData}
+                      margin={{ top: 10, right: 16, left: 4, bottom: 4 }}
                     >
-                      <stop
-                        offset="5%"
-                        stopColor={activeColor}
-                        stopOpacity={0.26}
+                      <defs>
+                        <linearGradient
+                          id={`grad-${dataset.id}`}
+                          x1="0"
+                          y1="0"
+                          x2="0"
+                          y2="1"
+                        >
+                          <stop
+                            offset="5%"
+                            stopColor={activeColor}
+                            stopOpacity={0.26}
+                          />
+                          <stop
+                            offset="95%"
+                            stopColor={activeColor}
+                            stopOpacity={0.02}
+                          />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        stroke={isDark ? '#1E293B' : '#E2E8F0'}
+                        vertical={false}
                       />
-                      <stop
-                        offset="95%"
-                        stopColor={activeColor}
-                        stopOpacity={0.02}
+                      <XAxis
+                        dataKey="period"
+                        tick={{
+                          fill: isDark ? '#94A3B8' : '#475569',
+                          fontSize: 12,
+                        }}
+                        tickLine={false}
+                        axisLine={{ stroke: isDark ? '#334155' : '#CBD5E1' }}
                       />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    stroke={isDark ? '#1E293B' : '#E2E8F0'}
-                    vertical={false}
-                  />
-                  <XAxis
-                    dataKey="period"
-                    tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 12 }}
-                    tickLine={false}
-                    axisLine={{ stroke: isDark ? '#334155' : '#CBD5E1' }}
-                  />
-                  <YAxis
-                    tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 12 }}
-                    tickLine={false}
-                    axisLine={false}
-                    width={54}
-                  />
-                  <Tooltip
-                    content={
-                      <CustomChartTooltip
-                        primaryUnit={activeUnit}
-                        secondaryUnit={dataset.secondaryUnit}
+                      <YAxis
+                        tick={{
+                          fill: isDark ? '#94A3B8' : '#475569',
+                          fontSize: 12,
+                        }}
+                        tickLine={false}
+                        axisLine={false}
+                        width={54}
                       />
-                    }
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey={activeDataKey}
-                    name={activeLabel}
-                    stroke={activeColor}
-                    strokeWidth={2.5}
-                    fill={`url(#grad-${dataset.id})`}
-                    activeDot={{
-                      r: 5,
-                      fill: activeColor,
-                      stroke: isDark ? '#0B1120' : '#FFFFFF',
-                      strokeWidth: 2,
-                    }}
-                  />
-                </AreaChart>
-              ) : (
-                <BarChart
-                  data={chartData}
-                  margin={{ top: 10, right: 16, left: 4, bottom: 4 }}
-                >
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    stroke={isDark ? '#1E293B' : '#E2E8F0'}
-                    vertical={false}
-                  />
-                  <XAxis
-                    dataKey="period"
-                    tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 12 }}
-                    tickLine={false}
-                    axisLine={{ stroke: isDark ? '#334155' : '#CBD5E1' }}
-                  />
-                  <YAxis
-                    tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 12 }}
-                    tickLine={false}
-                    axisLine={false}
-                    width={54}
-                  />
-                  <Tooltip
-                    content={
-                      <CustomChartTooltip
-                        primaryUnit={activeUnit}
-                        secondaryUnit={dataset.secondaryUnit}
+                      <Tooltip
+                        content={
+                          <CustomChartTooltip
+                            primaryUnit={activeUnit}
+                            secondaryUnit={dataset.secondaryUnit}
+                          />
+                        }
                       />
-                    }
-                  />
-                  <Bar
-                    dataKey={activeDataKey}
-                    name={activeLabel}
-                    fill={activeColor}
-                    radius={[4, 4, 0, 0]}
-                    maxBarSize={48}
-                  />
-                </BarChart>
-              )}
-            </ResponsiveContainer>
+                      <Area
+                        type="monotone"
+                        dataKey={activeDataKey}
+                        name={activeLabel}
+                        stroke={activeColor}
+                        strokeWidth={2.5}
+                        fill={`url(#grad-${dataset.id})`}
+                        isAnimationActive={true}
+                        animationDuration={560}
+                        animationEasing="ease-out"
+                        activeDot={{
+                          r: 5,
+                          fill: activeColor,
+                          stroke: isDark ? '#0B1120' : '#FFFFFF',
+                          strokeWidth: 2,
+                        }}
+                      />
+                    </AreaChart>
+                  ) : (
+                    <BarChart
+                      data={chartData}
+                      margin={{ top: 10, right: 16, left: 4, bottom: 4 }}
+                    >
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        stroke={isDark ? '#1E293B' : '#E2E8F0'}
+                        vertical={false}
+                      />
+                      <XAxis
+                        dataKey="period"
+                        tick={{
+                          fill: isDark ? '#94A3B8' : '#475569',
+                          fontSize: 12,
+                        }}
+                        tickLine={false}
+                        axisLine={{ stroke: isDark ? '#334155' : '#CBD5E1' }}
+                      />
+                      <YAxis
+                        tick={{
+                          fill: isDark ? '#94A3B8' : '#475569',
+                          fontSize: 12,
+                        }}
+                        tickLine={false}
+                        axisLine={false}
+                        width={54}
+                      />
+                      <Tooltip
+                        content={
+                          <CustomChartTooltip
+                            primaryUnit={activeUnit}
+                            secondaryUnit={dataset.secondaryUnit}
+                          />
+                        }
+                      />
+                      <Bar
+                        dataKey={activeDataKey}
+                        name={activeLabel}
+                        fill={activeColor}
+                        radius={[4, 4, 0, 0]}
+                        maxBarSize={48}
+                        isAnimationActive={true}
+                        animationDuration={520}
+                        animationEasing="ease-out"
+                      />
+                    </BarChart>
+                  )}
+                </ResponsiveContainer>
+              </motion.div>
+            </AnimatePresence>
           </div>
 
           <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
@@ -375,73 +448,89 @@ export default function TimeSeriesExplorer() {
               <ExternalLink className="w-3 h-3" aria-hidden="true" />
             </a>
           </div>
-        </div>
+        </motion.div>
 
         {/* Right Side: Analytical Reading Panel (4 cols) */}
-        <div className="lg:col-span-4 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 flex flex-col justify-between space-y-6">
-          <div className="space-y-5">
-            <div>
-              <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                Official Data Summary
-              </div>
-              <p className="mt-2 text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
-                {dataset.keyTakeaway}
-              </p>
-            </div>
-
-            {dataset.targetNote && (
-              <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
-                <div className="text-xs font-semibold text-[#1E3A8A] dark:text-[#60A5FA]">
-                  Forward Roadmap Target
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.38, delay: 0.14, ease: EASE_OUT }}
+          className="lg:col-span-4 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 flex flex-col justify-between space-y-6"
+        >
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={`${dataset.id}-${activeMetricView}-panel`}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: EASE_OUT }}
+              className="flex flex-col justify-between flex-1 space-y-6"
+            >
+              <div className="space-y-5">
+                <div>
+                  <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    Official Data Summary
+                  </div>
+                  <p className="mt-2 text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
+                    {dataset.keyTakeaway}
+                  </p>
                 </div>
-                <p className="mt-1.5 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-                  {dataset.targetNote}
-                </p>
-              </div>
-            )}
 
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
-              <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                Independent Analytical Context
-              </div>
-              <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                {dataset.balancedContext}
-              </p>
-            </div>
-          </div>
+                {dataset.targetNote && (
+                  <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
+                    <div className="text-xs font-semibold text-[#1E3A8A] dark:text-[#60A5FA]">
+                      Forward Roadmap Target
+                    </div>
+                    <p className="mt-1.5 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                      {dataset.targetNote}
+                    </p>
+                  </div>
+                )}
 
-          {/* Quick tabular summary of first vs latest data point */}
-          <div className="pt-4 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 gap-4">
-            <div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">
-                Start ({dataset.data[0].period})
+                <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
+                  <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    Independent Analytical Context
+                  </div>
+                  <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {dataset.balancedContext}
+                  </p>
+                </div>
               </div>
-              <div className="mt-1 font-mono text-lg font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
-                {(activeMetricView === 'secondary'
-                  ? dataset.data[0].secondary ?? 0
-                  : dataset.data[0].value
-                ).toLocaleString('en-IN')}{' '}
-                <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
-                  {activeUnit}
-                </span>
+
+              {/* Quick tabular summary of first vs latest data point */}
+              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 gap-4">
+                <div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                    Start ({dataset.data[0].period})
+                  </div>
+                  <div className="mt-1 font-mono text-lg font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
+                    {(activeMetricView === 'secondary'
+                      ? dataset.data[0].secondary ?? 0
+                      : dataset.data[0].value
+                    ).toLocaleString('en-IN')}{' '}
+                    <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+                      {activeUnit}
+                    </span>
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                    Latest ({dataset.data[dataset.data.length - 1].period})
+                  </div>
+                  <div className="mt-1 font-mono text-lg font-semibold text-slate-950 dark:text-slate-50 tabular-nums">
+                    {(activeMetricView === 'secondary'
+                      ? dataset.data[dataset.data.length - 1].secondary ?? 0
+                      : dataset.data[dataset.data.length - 1].value
+                    ).toLocaleString('en-IN')}{' '}
+                    <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+                      {activeUnit}
+                    </span>
+                  </div>
+                </div>
               </div>
-            </div>
-            <div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">
-                Latest ({dataset.data[dataset.data.length - 1].period})
-              </div>
-              <div className="mt-1 font-mono text-lg font-semibold text-slate-950 dark:text-slate-50 tabular-nums">
-                {(activeMetricView === 'secondary'
-                  ? dataset.data[dataset.data.length - 1].secondary ?? 0
-                  : dataset.data[dataset.data.length - 1].value
-                ).toLocaleString('en-IN')}{' '}
-                <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
-                  {activeUnit}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
+            </motion.div>
+          </AnimatePresence>
+        </motion.div>
       </div>
     </section>
   );

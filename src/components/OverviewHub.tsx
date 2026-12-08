@@ -31,19 +31,21 @@ const HUB_WORKSPACES: HubWorkspaceCard[] = [
       { label: 'Bharat Map (36)', subModuleId: 'states-explorer' },
       { label: 'State Comparator', subModuleId: 'state-comparator' },
       { label: 'Union Budget', subModuleId: 'budget-explorer' },
+      { label: 'Design Your Budget', subModuleId: 'budget-simulator' },
       { label: 'Tax & Subsidies', subModuleId: 'tax-calculator' },
     ],
   },
   {
     index: '02',
     view: 'indicators',
-    title: 'National Data, Digital Stack (DPI) & Workforce',
-    statValue: '22 Indicators + DPI',
-    statCaption: '2014–2026 charts · Bharat Stack (UPI/ABHA/ONDC) · CPI & PLFS',
+    title: 'National Data, Time-Machine & Digital Stack',
+    statValue: '2014 → 2026',
+    statCaption: 'Interactive Time-Machine · 22 Indicators · Bharat Stack (DPI) · PLFS',
     description:
-      'Inspect multi-year growth trajectories, sortable official milestones with mini sparklines, population-scale Digital Public Infrastructure metrics, everyday household prices, and formal payroll trends.',
+      'Scrub the 2014–2026 Time-Machine slider to watch seven national gauges evolve live, inspect sortable official milestones, explore Digital Public Infrastructure, household costs, and formal payroll trends.',
     sources: 'MoSPI · NPCI · MeitY · PPAC · TRAI · EPFO',
     quickJumps: [
+      { label: 'Time-Machine Slider', subModuleId: 'time-machine' },
       { label: 'Growth Charts', subModuleId: 'time-series' },
       { label: '22 Indicators', subModuleId: 'indicator-ledger' },
       { label: 'Digital Stack (DPI)', subModuleId: 'dpi-dashboard' },
@@ -54,16 +56,17 @@ const HUB_WORKSPACES: HubWorkspaceCard[] = [
   {
     index: '03',
     view: 'schemes-laws',
-    title: 'Citizen Schemes, Landmark Laws & Civic Rights',
-    statValue: 'myScheme + RTI',
-    statCaption: 'Eligibility finder · 2014–2026 Acts · CPGRAMS & MP Track',
+    title: 'Schemes, Laws, Parliament & Civic Rights',
+    statValue: '543 LS · 245 RS',
+    statCaption: 'myScheme finder · 2014–2026 Acts · How Parliament Works · RTI',
     description:
-      'Filter central welfare and credit schemes by demographic profile, review major reforms paired with PRS parliamentary scrutiny, and access direct RTI, CPGRAMS, and MP audit portals.',
-    sources: 'myScheme · PIB · PRS Legislative Research · DARPG',
+      'Filter central welfare schemes by demographic profile, review major reforms alongside PRS scrutiny, explore Lok Sabha/Rajya Sabha seats & how a Bill becomes an Act, and access RTI & CPGRAMS portals.',
+    sources: 'myScheme · Sansad · PIB · PRS Legislative Research · DARPG',
     quickJumps: [
       { label: 'Scheme Finder', subModuleId: 'scheme-finder' },
-      { label: 'Citizen Impact', subModuleId: 'citizen-impact' },
+      { label: 'How Parliament Works', subModuleId: 'parliament-guide' },
       { label: 'Laws Timeline', subModuleId: 'laws-timeline' },
+      { label: 'Citizen Impact', subModuleId: 'citizen-impact' },
       { label: 'Civic Action', subModuleId: 'civic-action' },
     ],
   },
@@ -125,7 +128,7 @@ export default function OverviewHub({ onNavigateView }: OverviewHubProps) {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
         <div>
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            Interactive Workspace Navigator · 22 Official Modules Across 6 Sections · Press Ctrl+K to Search Anything
+            Interactive Workspace Navigator · 25 Official Modules Across 6 Sections · Press Ctrl+K to Search Anything
           </div>
           <h2
             id="overview-hub-heading"

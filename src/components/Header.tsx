@@ -101,12 +101,12 @@ export default function Header({
             : 'bg-white/72 dark:bg-[#0F172A]/70 border-white/70 dark:border-slate-700/55 shadow-[0_8px_28px_rgba(15,23,42,0.07),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.38),inset_0_1px_0_rgba(255,255,255,0.08)]'
         }`}
       >
-        <div className="px-3.5 sm:px-5 h-14 flex items-center justify-between gap-4">
-          {/* Zone 1: Single-line Brand Wordmark */}
+        <div className="px-3 sm:px-5 h-14 flex items-center justify-between gap-2 sm:gap-4">
+          {/* Zone 1: Single-line Brand Wordmark (safe truncate on ultra-narrow screens) */}
           <a
             href="#top"
             onClick={(e) => handleLinkClick(e, 'overview')}
-            className="font-serif text-base sm:text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA] rounded"
+            className="font-serif text-[15px] sm:text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap truncate min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA] rounded"
           >
             {t.brand}
           </a>
@@ -136,7 +136,7 @@ export default function Header({
             })}
           </nav>
 
-          {/* Zone 3: Search (Ctrl+K) + Language Selector + Theme Toggle + Export CSV + Menu */}
+          {/* Zone 3: Search (Ctrl+K) + Language Selector (sm+) + Theme Toggle + Export CSV + Menu */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Global Search Trigger */}
             <button
@@ -144,13 +144,13 @@ export default function Header({
               onClick={onOpenSearch}
               aria-label="Open global instant search (Ctrl+K)"
               title="Search states, schemes, laws, indicators (Ctrl+K)"
-              className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/65 dark:bg-slate-800/65 hover:bg-white dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition-colors duration-150 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA]"
+              className="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/65 dark:bg-slate-800/65 hover:bg-white dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition-colors duration-150 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA]"
             >
               <Search className="w-4 h-4" aria-hidden="true" />
             </button>
 
-            {/* Compact Language Selector Dropdown inside Main Navbar */}
-            <div ref={langMenuRef} className="relative">
+            {/* Compact Language Selector Dropdown inside Main Navbar (sm+ to keep <640px mobile clean) */}
+            <div ref={langMenuRef} className="relative hidden sm:block">
               <button
                 type="button"
                 onClick={() => setLangOpen((prev) => !prev)}
@@ -161,7 +161,7 @@ export default function Header({
                 className="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/65 dark:bg-slate-800/65 hover:bg-white dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA]"
               >
                 <Globe className="w-3.5 h-3.5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" />
-                <span className="hidden sm:inline">
+                <span>
                   {language === 'en' ? 'EN' : currentLangOption.nativeLabel}
                 </span>
                 <ChevronDown
@@ -225,7 +225,7 @@ export default function Header({
                   : `Switch to ${t.workspace.darkMode} mode`
               }
               title={isDark ? t.workspace.lightMode : t.workspace.darkMode}
-              className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/65 dark:bg-slate-800/65 hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-amber-300 transition-colors duration-150 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA]"
+              className="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/65 dark:bg-slate-800/65 hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-amber-300 transition-colors duration-150 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA]"
             >
               {isDark ? (
                 <Sun className="w-4 h-4" aria-hidden="true" />
@@ -255,7 +255,7 @@ export default function Header({
               aria-label={
                 mobileOpen ? 'Close navigation menu' : 'Open navigation menu'
               }
-              className="xl:hidden inline-flex items-center justify-center w-9 h-9 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A]"
+              className="xl:hidden inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10 transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A]"
             >
               {mobileOpen ? (
                 <X className="w-5 h-5" aria-hidden="true" />
@@ -292,6 +292,36 @@ export default function Header({
                 );
               })}
             </nav>
+
+            {/* Mobile Language Selector (<640px) */}
+            <div className="sm:hidden pt-2.5 border-t border-slate-200/70 dark:border-slate-800 space-y-2">
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                <Globe className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{t.workspace.languageLabel}</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {LANGUAGE_OPTIONS.map((opt) => {
+                  const isSelected = language === opt.code;
+                  return (
+                    <button
+                      key={opt.code}
+                      type="button"
+                      onClick={() => {
+                        setLanguage(opt.code);
+                        setMobileOpen(false);
+                      }}
+                      className={`px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#1E3A8A] dark:bg-[#2563EB] text-white border-[#1E3A8A]'
+                          : 'bg-white/70 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                      }`}
+                    >
+                      {opt.nativeLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
             <div className="pt-2.5 border-t border-slate-200/70 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <button

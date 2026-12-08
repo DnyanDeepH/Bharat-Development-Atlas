@@ -55,6 +55,39 @@ interface GlobalSearchModalProps {
 
 const QUICK_TOOL_HITS: SearchHit[] = [
   {
+    id: 'tool-time-machine',
+    category: 'tool',
+    categoryLabel: 'Interactive Slider',
+    title: '2014 → 2026 Interactive Time-Machine Slider',
+    subtitle: 'Scrub or play 2014–2026 to watch GDP, highways, airports, metros, solar, tap water & UPI animate live',
+    stat: '7 Live Gauges',
+    keywords: 'time machine slider 2014 2026 timeline play decade growth airports metro solar gdp upi',
+    view: 'indicators',
+    subModuleId: 'time-machine',
+  },
+  {
+    id: 'tool-budget-simulator',
+    category: 'tool',
+    categoryLabel: 'Simulator',
+    title: 'Design Your Own Union Budget Simulator (FY27 BE)',
+    subtitle: 'Adjust Defence, Infrastructure, Health, Education, Agri & Subsidy sliders to test Fiscal Deficit trade-offs',
+    stat: '4.3% Deficit Sim',
+    keywords: 'design your own union budget simulator sliders fiscal deficit frbm borrowing capex defence health education',
+    view: 'states-budget',
+    subModuleId: 'budget-simulator',
+  },
+  {
+    id: 'tool-parliament-guide',
+    category: 'tool',
+    categoryLabel: 'Civic Guide',
+    title: 'How Parliament & Policy Work (Visual Guide)',
+    subtitle: 'Lok Sabha & Rajya Sabha 36-state seats, Bill-to-Act stages, Budget cycle & draft bill consultations',
+    stat: '543 LS · 245 RS',
+    keywords: 'parliament lok sabha rajya sabha seats bill act money bill constitutional amendment budget cycle mygov sansad',
+    view: 'schemes-laws',
+    subModuleId: 'parliament-guide',
+  },
+  {
     id: 'tool-state-comparator',
     category: 'tool',
     categoryLabel: 'Interactive Tool',
@@ -93,7 +126,7 @@ const QUICK_TOOL_HITS: SearchHit[] = [
     categoryLabel: 'Explorer',
     title: 'Union Budget Explorer (Where the Rupee Comes From & Goes)',
     subtitle: 'Ministry outlays, GST/Income Tax revenue & personal tax-rupee allocator',
-    stat: '₹50.65L Cr',
+    stat: '₹53.47L Cr',
     keywords: 'union budget finance ministry gst corporate tax rupee capex',
     view: 'states-budget',
     subModuleId: 'budget-explorer',
@@ -156,15 +189,14 @@ const QUICK_TOOL_HITS: SearchHit[] = [
 ];
 
 const POPULAR_QUERIES = [
+  'Time Machine',
+  'Budget Simulator',
+  'Parliament',
   'Maharashtra',
   'PM-KISAN',
-  'Ayushman Bharat',
   'GST',
-  'NEP 2020',
   'UPI',
   'Tax Calculator',
-  'Bullet Train',
-  '500 GW',
 ];
 
 export default function GlobalSearchModal({

@@ -1,23 +1,27 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, LayoutGrid } from 'lucide-react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import Header from './components/Header';
 import HeroSection from './components/HeroSection';
 import type { WorkspaceView } from './components/WorkspaceBar';
 import OverviewHub from './components/OverviewHub';
 import GlobalSearchModal, { type SearchHit } from './components/GlobalSearchModal';
 import PolicyNewsSection from './components/PolicyNewsSection';
+import TimeMachineSection from './components/TimeMachineSection';
 import TimeSeriesExplorer from './components/TimeSeriesExplorer';
 import IndicatorLedger from './components/IndicatorLedger';
 import DpiDashboardSection from './components/DpiDashboardSection';
 import StateExplorerSection from './components/StateExplorerSection';
 import StateComparatorSection from './components/StateComparatorSection';
 import BudgetExplorerSection from './components/BudgetExplorerSection';
+import BudgetSimulatorSection from './components/BudgetSimulatorSection';
 import TaxSubsidyCalculatorSection from './components/TaxSubsidyCalculatorSection';
 import CostOfLivingSection from './components/CostOfLivingSection';
 import WorkforceSkillingSection from './components/WorkforceSkillingSection';
 import SchemeFinderSection from './components/SchemeFinderSection';
 import CitizenImpactSection from './components/CitizenImpactSection';
 import LawsTimelineSection from './components/LawsTimelineSection';
+import ParliamentGuideSection from './components/ParliamentGuideSection';
 import CivicActionSection from './components/CivicActionSection';
 import MegaProjectsSection from './components/MegaProjectsSection';
 import EnvironmentEnergySection from './components/EnvironmentEnergySection';
@@ -46,8 +50,9 @@ const WORKSPACE_SUBMODULES: Record<
     modules: [{ id: 'policy-news', label: 'Live PIB & Economic Feed' }],
   },
   indicators: {
-    title: 'National Data, Digital Stack (DPI) & Workforce',
+    title: 'National Data, Time-Machine, Digital Stack (DPI) & Workforce',
     modules: [
+      { id: 'time-machine', label: '2014–2026 Time Machine' },
       { id: 'time-series', label: 'Growth Trajectories' },
       { id: 'indicator-ledger', label: '22-Indicator Ledger' },
       { id: 'dpi-dashboard', label: 'Digital Stack (DPI)' },
@@ -56,20 +61,22 @@ const WORKSPACE_SUBMODULES: Record<
     ],
   },
   'states-budget': {
-    title: 'Bharat Map, State Comparator, Budget & Tax',
+    title: 'Bharat Map, State Comparator, Budget Simulator & Tax',
     modules: [
       { id: 'states-explorer', label: 'Bharat Map (36)' },
       { id: 'state-comparator', label: 'State Comparator (2–3)' },
       { id: 'budget-explorer', label: 'Union Budget Explorer' },
+      { id: 'budget-simulator', label: 'Design Your Budget' },
       { id: 'tax-calculator', label: 'Tax & Subsidy Calculator' },
     ],
   },
   'schemes-laws': {
-    title: 'Citizen Schemes, Landmark Laws & Civic Rights',
+    title: 'Citizen Schemes, Laws, Parliament & Civic Rights',
     modules: [
       { id: 'scheme-finder', label: 'Scheme Eligibility Finder' },
       { id: 'citizen-impact', label: 'Citizen Impact Profiles' },
       { id: 'laws-timeline', label: 'Landmark Laws (2014–26)' },
+      { id: 'parliament-guide', label: 'How Parliament Works' },
       { id: 'civic-action', label: 'Civic Action & RTI' },
     ],
   },
@@ -119,13 +126,31 @@ function escapeCsvCell(value: string): string {
   return `"${escaped}"`;
 }
 
+const MODULE_TRANSITION_VARIANTS = {
+  initial: (dir: number) => ({
+    opacity: 0,
+    x: dir === 0 ? 0 : dir * 20,
+    y: dir === 0 ? 10 : 0,
+  }),
+  animate: {
+    opacity: 1,
+    x: 0,
+    y: 0,
+  },
+  exit: (dir: number) => ({
+    opacity: 0,
+    x: dir === 0 ? 0 : dir * -16,
+    y: dir === 0 ? -6 : 0,
+  }),
+};
+
 function AtlasContent() {
   const [activeView, setActiveView] = useState<WorkspaceView>('overview');
   const [subModulesByView, setSubModulesByView] = useState<
     Record<Exclude<WorkspaceView, 'overview'>, string>
   >({
     'policy-news': 'policy-news',
-    indicators: 'time-series',
+    indicators: 'time-machine',
     'states-budget': 'states-explorer',
     'schemes-laws': 'scheme-finder',
     'defence-roadmap': 'mega-projects',
@@ -138,6 +163,7 @@ function AtlasContent() {
   const [factCardStateId, setFactCardStateId] = useState<string | undefined>(
     undefined
   );
+  const [navDirection, setNavDirection] = useState<number>(1);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -155,13 +181,33 @@ function AtlasContent() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const computeDirection = (
+    targetView: WorkspaceView,
+    targetSubModule?: string
+  ): number => {
+    if (activeView === 'overview' || targetView === 'overview') return 0;
+    const prevIdx = ORDERED_MODULES.findIndex(
+      (m) => m.view === activeView && m.subModuleId === subModulesByView[activeView]
+    );
+    const resolvedSub = targetSubModule ?? subModulesByView[targetView];
+    const nextIdx = ORDERED_MODULES.findIndex(
+      (m) => m.view === targetView && m.subModuleId === resolvedSub
+    );
+    if (prevIdx === -1 || nextIdx === -1 || prevIdx === nextIdx) return 0;
+    return nextIdx > prevIdx ? 1 : -1;
+  };
+
   const handleNavigateView = (view: WorkspaceView, subModuleId?: string) => {
+    const validTargetSub =
+      view !== 'overview' &&
+      subModuleId &&
+      WORKSPACE_SUBMODULES[view].modules.some((m) => m.id === subModuleId)
+        ? subModuleId
+        : undefined;
+    setNavDirection(computeDirection(view, validTargetSub));
     setActiveView(view);
-    if (view !== 'overview' && subModuleId) {
-      const validIds = WORKSPACE_SUBMODULES[view].modules.map((m) => m.id);
-      if (validIds.includes(subModuleId)) {
-        setSubModulesByView((prev) => ({ ...prev, [view]: subModuleId }));
-      }
+    if (view !== 'overview' && validTargetSub) {
+      setSubModulesByView((prev) => ({ ...prev, [view]: validTargetSub }));
     }
     scrollToTopSmooth();
   };
@@ -182,6 +228,7 @@ function AtlasContent() {
     view: Exclude<WorkspaceView, 'overview'>,
     subModuleId: string
   ) => {
+    setNavDirection(computeDirection(view, subModuleId));
     setSubModulesByView((prev) => ({ ...prev, [view]: subModuleId }));
     scrollToTopSmooth();
   };
@@ -260,6 +307,8 @@ function AtlasContent() {
     switch (currentSubModule) {
       case 'policy-news':
         return <PolicyNewsSection />;
+      case 'time-machine':
+        return <TimeMachineSection />;
       case 'time-series':
         return <TimeSeriesExplorer />;
       case 'indicator-ledger':
@@ -278,6 +327,8 @@ function AtlasContent() {
         );
       case 'budget-explorer':
         return <BudgetExplorerSection />;
+      case 'budget-simulator':
+        return <BudgetSimulatorSection />;
       case 'tax-calculator':
         return <TaxSubsidyCalculatorSection />;
       case 'scheme-finder':
@@ -286,6 +337,8 @@ function AtlasContent() {
         return <CitizenImpactSection />;
       case 'laws-timeline':
         return <LawsTimelineSection />;
+      case 'parliament-guide':
+        return <ParliamentGuideSection />;
       case 'civic-action':
         return <CivicActionSection />;
       case 'mega-projects':
@@ -376,13 +429,25 @@ function AtlasContent() {
                           onClick={() =>
                             handleSelectSubModule(activeView, mod.id)
                           }
-                          className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA] ${
+                          className={`relative px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA] ${
                             isSelected
-                              ? 'bg-[#1E3A8A] dark:bg-[#2563EB] text-white font-semibold'
+                              ? 'text-white font-semibold'
                               : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                           }`}
                         >
-                          {mod.label}
+                          {isSelected && (
+                            <motion.span
+                              layoutId={`workspace-subtab-${activeView}`}
+                              transition={{
+                                type: 'spring',
+                                stiffness: 420,
+                                damping: 34,
+                              }}
+                              className="absolute inset-0 bg-[#1E3A8A] dark:bg-[#2563EB] rounded-md"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span className="relative z-10">{mod.label}</span>
                         </button>
                       );
                     })}
@@ -391,10 +456,23 @@ function AtlasContent() {
               </div>
             </div>
 
-            {/* Single Focused Interactive Module — Zero Infinite Scroll */}
-            <div key={`${activeView}-${currentSubModule}`}>
-              {renderFocusedModule()}
-            </div>
+            {/* Single Focused Interactive Module — Smooth Framer Motion Transition */}
+            <AnimatePresence mode="wait" custom={navDirection}>
+              <motion.div
+                key={`${activeView}-${currentSubModule}`}
+                custom={navDirection}
+                variants={MODULE_TRANSITION_VARIANTS}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+                transition={{
+                  duration: 0.24,
+                  ease: [0.16, 1, 0.3, 1],
+                }}
+              >
+                {renderFocusedModule()}
+              </motion.div>
+            </AnimatePresence>
 
             {/* Clean Previous / Next Module Stepper Footer */}
             <div className="border-t border-slate-200 dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1120]">
@@ -489,10 +567,12 @@ function AtlasContent() {
 
 export default function App() {
   return (
-    <ThemeProvider>
-      <LanguageProvider>
-        <AtlasContent />
-      </LanguageProvider>
-    </ThemeProvider>
+    <MotionConfig reducedMotion="user">
+      <ThemeProvider>
+        <LanguageProvider>
+          <AtlasContent />
+        </LanguageProvider>
+      </ThemeProvider>
+    </MotionConfig>
   );
 }
