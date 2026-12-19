@@ -35,6 +35,7 @@ import FiscalAccountabilitySection from './components/FiscalAccountabilitySectio
 import FactCardStudioSection from './components/FactCardStudioSection';
 import BalancedContextSection from './components/BalancedContextSection';
 import Footer from './components/Footer';
+import OfflineIndicator from './components/OfflineIndicator';
 import { INDICATOR_LEDGER } from './data/developmentData';
 import { LanguageProvider } from './i18n/LanguageContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -274,6 +275,32 @@ function AtlasContent() {
       setExportNotice((prev) => (prev === msg ? null : prev));
     }, 3000);
   };
+
+  // Sync dynamic canonical URL & OpenGraph URL / image absolute links
+  useEffect(() => {
+    const baseUrl = window.location.origin + window.location.pathname;
+    let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.rel = 'canonical';
+      document.head.appendChild(canonical);
+    }
+    canonical.href = baseUrl;
+
+    let ogUrl = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');
+    if (!ogUrl) {
+      ogUrl = document.createElement('meta');
+      ogUrl.setAttribute('property', 'og:url');
+      document.head.appendChild(ogUrl);
+    }
+    ogUrl.content = baseUrl;
+
+    const absoluteOgImage = `${window.location.origin}/og-preview.jpg`;
+    const ogImg = document.querySelector<HTMLMetaElement>('meta[property="og:image"]');
+    if (ogImg) ogImg.content = absoluteOgImage;
+    const twImg = document.querySelector<HTMLMetaElement>('meta[name="twitter:image"]');
+    if (twImg) twImg.content = absoluteOgImage;
+  }, []);
 
   // Sync browser Back/Forward hash navigation
   useEffect(() => {
@@ -779,6 +806,8 @@ function AtlasContent() {
       </main>
 
       <Footer onExportCsv={handleExportCsv} />
+
+      <OfflineIndicator />
 
       {exportNotice && (
         <div

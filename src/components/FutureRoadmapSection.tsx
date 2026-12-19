@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { motion } from 'motion/react';
 import { FUTURE_ROADMAP, SECTOR_META } from '../data/developmentData';
 import { useTheme } from '../context/ThemeContext';
 
@@ -16,7 +17,7 @@ export default function FutureRoadmapSection() {
   return (
     <section
       id="roadmap"
-      className="py-14 lg:py-20 bg-[#F8FAFC] dark:bg-[#0B1120] border-b border-slate-200 dark:border-slate-800"
+      className="py-12 sm:py-14 lg:py-20 bg-[#F8FAFC] dark:bg-[#0B1120] border-b border-slate-200 dark:border-slate-800"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-slate-200 dark:border-slate-800">
@@ -34,11 +35,11 @@ export default function FutureRoadmapSection() {
             </p>
           </div>
 
-          {/* Horizon Segmented Control */}
+          {/* Horizon Segmented Control with sliding highlight */}
           <div
             role="tablist"
             aria-label="Filter future roadmap by target year"
-            className="inline-flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-800 rounded-lg shrink-0 w-fit"
+            className="inline-flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-800 rounded-lg shrink-0 max-w-full overflow-x-auto"
           >
             {(
               [
@@ -55,13 +56,21 @@ export default function FutureRoadmapSection() {
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => setHorizon(tab.id)}
-                  className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA] ${
+                  className={`relative px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA] ${
                     isActive
-                      ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-slate-50 shadow-xs'
+                      ? 'text-slate-950 dark:text-slate-50'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                   }`}
                 >
-                  {tab.label}
+                  {isActive && (
+                    <motion.span
+                      layoutId="roadmap-horizon-tab"
+                      transition={{ type: 'spring', stiffness: 440, damping: 36 }}
+                      className="absolute inset-0 bg-white dark:bg-slate-700 rounded-md shadow-xs"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="relative z-10">{tab.label}</span>
                 </button>
               );
             })}
@@ -69,8 +78,8 @@ export default function FutureRoadmapSection() {
         </div>
 
         {/* Roadmap Grid */}
-        <div className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {items.map((milestone) => {
+        <div className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+          {items.map((milestone, idx) => {
             const baseColor = SECTOR_META[milestone.sector].color;
             const color = isDark
               ? baseColor === '#1E3A8A'
@@ -84,9 +93,16 @@ export default function FutureRoadmapSection() {
                       : '#A78BFA'
               : baseColor;
             return (
-              <article
-                key={milestone.id}
-                className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 flex flex-col justify-between"
+              <motion.article
+                key={`${horizon}-${milestone.id}`}
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: 0.3,
+                  delay: Math.min(idx * 0.045, 0.28),
+                  ease: [0.16, 1, 0.3, 1],
+                }}
+                className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-xl p-5 sm:p-6 flex flex-col justify-between transition-colors"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
@@ -134,7 +150,7 @@ export default function FutureRoadmapSection() {
                     </div>
                   </dl>
 
-                  {/* Progress Track */}
+                  {/* GPU-animated Progress Track */}
                   <div className="mt-4">
                     <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 mb-1">
                       <span>Estimated Milestone Progress</span>
@@ -143,12 +159,16 @@ export default function FutureRoadmapSection() {
                       </span>
                     </div>
                     <div className="h-2 w-full bg-slate-200 dark:bg-slate-700/80 rounded-full overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-transform duration-300 origin-left"
-                        style={{
-                          backgroundColor: color,
-                          transform: `scaleX(${milestone.progressPercent / 100})`,
+                      <motion.div
+                        initial={{ scaleX: 0 }}
+                        animate={{ scaleX: milestone.progressPercent / 100 }}
+                        transition={{
+                          duration: 0.55,
+                          delay: 0.1 + Math.min(idx * 0.045, 0.25),
+                          ease: [0.16, 1, 0.3, 1],
                         }}
+                        className="h-full rounded-full origin-left"
+                        style={{ backgroundColor: color }}
                       />
                     </div>
                   </div>
@@ -165,7 +185,7 @@ export default function FutureRoadmapSection() {
                     Blueprint source: {milestone.agency}
                   </div>
                 </div>
-              </article>
+              </motion.article>
             );
           })}
         </div>
@@ -173,3 +193,4 @@ export default function FutureRoadmapSection() {
     </section>
   );
 }
+

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   CartesianGrid,
   Legend,
@@ -59,6 +60,7 @@ export default function CostOfLivingSection() {
 
     const total2014 = Math.round(food2014 + energy2014 + telecom2014);
     const total2026 = Math.round(food2026 + energy2026 + telecom2026);
+    const maxTotal = Math.max(total2014, total2026, 1);
 
     // Monthly average per-capita NNI (MoSPI nominal)
     const monthlyPerCapita2014 = 86647 / 12;
@@ -73,6 +75,8 @@ export default function CostOfLivingSection() {
       telecom2026: Math.round(telecom2026),
       total2014,
       total2026,
+      ratio2014: total2014 / maxTotal,
+      ratio2026: total2026 / maxTotal,
       pctOfMonthlyNni2014: ((total2014 / monthlyPerCapita2014) * 100).toFixed(0),
       pctOfMonthlyNni2026: ((total2026 / monthlyPerCapita2026) * 100).toFixed(0),
     };
@@ -81,7 +85,7 @@ export default function CostOfLivingSection() {
   return (
     <section
       id="cost-of-living"
-      className="py-14 lg:py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
+      className="py-12 sm:py-14 lg:py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
     >
       <div className="pb-6 border-b border-slate-200 dark:border-slate-800">
         <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -96,11 +100,16 @@ export default function CostOfLivingSection() {
       </div>
 
       {/* Top Row: Indexed Trajectory Chart (7 cols) + Interactive Monthly Basket Estimator (5 cols) */}
-      <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-        <div className="lg:col-span-7 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 flex flex-col justify-between">
+      <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+          className="lg:col-span-7 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-6 flex flex-col justify-between"
+        >
           <div>
-            <div className="mb-5">
-              <h3 className="text-base font-semibold text-slate-950 dark:text-slate-50">
+            <div className="mb-4 sm:mb-5">
+              <h3 className="text-sm sm:text-base font-semibold text-slate-950 dark:text-slate-50">
                 Purchasing Power vs. Everyday Prices (Index: 2014 = 100)
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -108,11 +117,11 @@ export default function CostOfLivingSection() {
               </p>
             </div>
 
-            <div className="w-full h-[300px]">
+            <div className="w-full h-[245px] sm:h-[300px]">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart
                   data={COST_OF_LIVING_INDEX_SERIES}
-                  margin={{ top: 10, right: 16, left: 0, bottom: 4 }}
+                  margin={{ top: 10, right: 8, left: -8, bottom: 4 }}
                 >
                   <CartesianGrid
                     strokeDasharray="3 3"
@@ -121,15 +130,15 @@ export default function CostOfLivingSection() {
                   />
                   <XAxis
                     dataKey="year"
-                    tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 12 }}
+                    tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11 }}
                     tickLine={false}
                     axisLine={{ stroke: isDark ? '#334155' : '#CBD5E1' }}
                   />
                   <YAxis
-                    tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 12 }}
+                    tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11 }}
                     tickLine={false}
                     axisLine={false}
-                    width={44}
+                    width={40}
                   />
                   <Tooltip
                     formatter={(val, name) => [
@@ -144,7 +153,7 @@ export default function CostOfLivingSection() {
                       color: '#FFFFFF',
                     }}
                   />
-                  <Legend wrapperStyle={{ fontSize: '12px' }} />
+                  <Legend wrapperStyle={{ fontSize: '11px' }} />
                   <Line
                     type="monotone"
                     dataKey="incomeIndex"
@@ -152,6 +161,8 @@ export default function CostOfLivingSection() {
                     stroke={isDark ? '#60A5FA' : '#1E3A8A'}
                     strokeWidth={2.75}
                     dot={{ r: 3.5 }}
+                    isAnimationActive={true}
+                    animationDuration={500}
                   />
                   <Line
                     type="monotone"
@@ -160,6 +171,8 @@ export default function CostOfLivingSection() {
                     stroke="#D97706"
                     strokeWidth={2.25}
                     dot={{ r: 3 }}
+                    isAnimationActive={true}
+                    animationDuration={600}
                   />
                   <Line
                     type="monotone"
@@ -168,6 +181,8 @@ export default function CostOfLivingSection() {
                     stroke="#DC2626"
                     strokeWidth={2}
                     dot={{ r: 3 }}
+                    isAnimationActive={true}
+                    animationDuration={680}
                   />
                   <Line
                     type="monotone"
@@ -176,6 +191,8 @@ export default function CostOfLivingSection() {
                     stroke={isDark ? '#2DD4BF' : '#0F766E'}
                     strokeWidth={2.25}
                     dot={{ r: 3 }}
+                    isAnimationActive={true}
+                    animationDuration={750}
                   />
                 </LineChart>
               </ResponsiveContainer>
@@ -185,38 +202,56 @@ export default function CostOfLivingSection() {
           <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
             Note: While nominal per-capita income rose ~144% (index 244) and mobile data fell 97% (index 3.1), food staples (+69%) and unsubsidized LPG/fuel remain major household budget pressures for lower-income families.
           </div>
-        </div>
+        </motion.div>
 
         {/* Interactive Monthly Household Basket Estimator */}
-        <div className="lg:col-span-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 flex flex-col justify-between">
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.38, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
+          className="lg:col-span-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-6 flex flex-col justify-between"
+        >
           <div>
-            <h3 className="text-base font-semibold text-slate-950 dark:text-slate-50">
+            <h3 className="text-sm sm:text-base font-semibold text-slate-950 dark:text-slate-50">
               Interactive Monthly Essentials Estimator
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Compare estimated monthly spend on staples, fuel, LPG &amp; mobile data (2014 vs. 2026 official averages).
             </p>
 
-            {/* Household Preset Switcher */}
-            <div className="mt-4 flex flex-wrap gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
-              {HOUSEHOLD_PRESETS.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => handlePresetChange(p.id)}
-                  className={`flex-1 px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                    presetId === p.id
-                      ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-slate-50 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
-                  }`}
-                >
-                  {p.id === 'rural'
-                    ? 'Rural'
-                    : p.id === 'tier2'
-                      ? 'Tier-2 City'
-                      : 'Metro'}
-                </button>
-              ))}
+            {/* Household Preset Switcher with sliding highlight */}
+            <div className="mt-4 flex gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+              {HOUSEHOLD_PRESETS.map((p) => {
+                const isActive = presetId === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => handlePresetChange(p.id)}
+                    className={`relative flex-1 px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                      isActive
+                        ? 'text-slate-950 dark:text-slate-50'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="cost-preset-tab"
+                        transition={{ type: 'spring', stiffness: 440, damping: 36 }}
+                        className="absolute inset-0 bg-white dark:bg-slate-700 rounded-md shadow-xs"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="relative z-10">
+                      {p.id === 'rural'
+                        ? 'Rural'
+                        : p.id === 'tier2'
+                          ? 'Tier-2 City'
+                          : 'Metro'}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
             {/* Sliders */}
@@ -286,9 +321,9 @@ export default function CostOfLivingSection() {
             <div className="mt-5 border-t border-slate-200 dark:border-slate-800 pt-4 divide-y divide-slate-200 dark:divide-slate-800 text-xs">
               <div className="pb-2 flex justify-between font-semibold text-slate-500 dark:text-slate-400">
                 <span>Monthly Basket Item</span>
-                <div className="flex gap-6 font-mono">
-                  <span className="w-16 text-right">2014</span>
-                  <span className="w-16 text-right text-slate-950 dark:text-slate-50">
+                <div className="flex gap-4 sm:gap-6 font-mono shrink-0">
+                  <span className="w-14 sm:w-16 text-right">2014</span>
+                  <span className="w-14 sm:w-16 text-right text-slate-950 dark:text-slate-50">
                     2026
                   </span>
                 </div>
@@ -317,11 +352,11 @@ export default function CostOfLivingSection() {
                   <span className="text-slate-700 dark:text-slate-300">
                     {row.label}
                   </span>
-                  <div className="flex gap-6 font-mono tabular-nums shrink-0">
-                    <span className="w-16 text-right text-slate-600 dark:text-slate-400">
+                  <div className="flex gap-4 sm:gap-6 font-mono tabular-nums shrink-0">
+                    <span className="w-14 sm:w-16 text-right text-slate-600 dark:text-slate-400">
                       ₹{row.v14.toLocaleString('en-IN')}
                     </span>
-                    <span className="w-16 text-right font-semibold text-slate-950 dark:text-slate-50">
+                    <span className="w-14 sm:w-16 text-right font-semibold text-slate-950 dark:text-slate-50">
                       ₹{row.v26.toLocaleString('en-IN')}
                     </span>
                   </div>
@@ -331,35 +366,76 @@ export default function CostOfLivingSection() {
                 <span className="text-slate-950 dark:text-slate-50">
                   Estimated Monthly Total
                 </span>
-                <div className="flex gap-6 font-mono tabular-nums">
-                  <span className="w-16 text-right text-slate-700 dark:text-slate-300">
+                <div className="flex gap-4 sm:gap-6 font-mono tabular-nums shrink-0">
+                  <span className="w-14 sm:w-16 text-right text-slate-700 dark:text-slate-300">
                     ₹{basketSummary.total2014.toLocaleString('en-IN')}
                   </span>
-                  <span className="w-16 text-right text-[#1E3A8A] dark:text-[#60A5FA]">
+                  <span className="w-14 sm:w-16 text-right text-[#1E3A8A] dark:text-[#60A5FA]">
                     ₹{basketSummary.total2026.toLocaleString('en-IN')}
                   </span>
                 </div>
               </div>
             </div>
+
+            {/* Visual GPU-animated comparison bars */}
+            <div className="mt-4 space-y-2 text-[11px]">
+              <div className="flex items-center gap-2.5">
+                <span className="w-8 font-mono text-slate-500 dark:text-slate-400 shrink-0">
+                  2014
+                </span>
+                <div className="flex-1 h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                  <motion.div
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: basketSummary.ratio2014 }}
+                    transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                    className="h-full rounded-full bg-slate-400 dark:bg-slate-500 origin-left"
+                  />
+                </div>
+                <span className="font-mono tabular-nums text-slate-600 dark:text-slate-300 w-10 text-right shrink-0">
+                  {basketSummary.pctOfMonthlyNni2014}%
+                </span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <span className="w-8 font-mono text-slate-900 dark:text-slate-100 font-semibold shrink-0">
+                  2026
+                </span>
+                <div className="flex-1 h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                  <motion.div
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: basketSummary.ratio2026 }}
+                    transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+                    className="h-full rounded-full bg-[#1E3A8A] dark:bg-[#60A5FA] origin-left"
+                  />
+                </div>
+                <span className="font-mono tabular-nums font-semibold text-[#1E3A8A] dark:text-[#60A5FA] w-10 text-right shrink-0">
+                  {basketSummary.pctOfMonthlyNni2026}%
+                </span>
+              </div>
+            </div>
           </div>
 
           <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
-            Share of 1 earner’s average monthly per-capita NNI: ~
+            Bars show basket share of 1 earner’s average monthly per-capita NNI (~
             <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">
               {basketSummary.pctOfMonthlyNni2014}%
             </span>{' '}
-            (2014) vs. ~
+            in 2014 vs. ~
             <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">
               {basketSummary.pctOfMonthlyNni2026}%
             </span>{' '}
-            (2026). Illustrative average; actual rents &amp; state taxes vary.
+            in 2026). Actual rents &amp; state taxes vary.
           </div>
-        </div>
+        </motion.div>
       </div>
 
       {/* Bottom: Official Retail Price & Income Reference Table */}
-      <div className="mt-8 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-        <div className="px-5 py-4 bg-[#F8FAFC] dark:bg-[#162033] border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+      <motion.div
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.38, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
+        className="mt-8 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden"
+      >
+        <div className="px-4 sm:px-5 py-4 bg-[#F8FAFC] dark:bg-[#162033] border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-slate-950 dark:text-slate-50">
             Official Commodity, Energy, Telecom &amp; Income Ledger (2014–2026)
           </h3>
@@ -369,14 +445,14 @@ export default function CostOfLivingSection() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[780px] text-xs">
+          <table className="w-full text-left border-collapse min-w-[740px] text-xs">
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 bg-white dark:bg-[#111827]">
-                <th className="py-3 pl-5 pr-3 font-semibold">Item &amp; Category</th>
+                <th className="py-3 pl-4 sm:pl-5 pr-3 font-semibold">Item &amp; Category</th>
                 <th className="py-3 px-3 text-right font-semibold">2014</th>
                 <th className="py-3 px-3 text-right font-semibold">2026 Latest</th>
                 <th className="py-3 px-3 text-right font-semibold">Shift</th>
-                <th className="py-3 px-3 font-semibold">Official Source &amp; Context</th>
+                <th className="py-3 px-3 pr-4 sm:pr-5 font-semibold">Official Source &amp; Context</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -385,7 +461,7 @@ export default function CostOfLivingSection() {
                   key={row.id}
                   className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
                 >
-                  <td className="py-3 pl-5 pr-3">
+                  <td className="py-3 pl-4 sm:pl-5 pr-3">
                     <div className="font-semibold text-slate-900 dark:text-slate-100">
                       {row.item}
                     </div>
@@ -402,7 +478,7 @@ export default function CostOfLivingSection() {
                   <td className="py-3 px-3 text-right font-mono tabular-nums font-semibold text-[#1E3A8A] dark:text-[#60A5FA] whitespace-nowrap">
                     {row.pctChange}
                   </td>
-                  <td className="py-3 px-3 pr-5 text-slate-600 dark:text-slate-300 max-w-md">
+                  <td className="py-3 px-3 pr-4 sm:pr-5 text-slate-600 dark:text-slate-300 max-w-md">
                     <span className="font-medium text-slate-800 dark:text-slate-200">
                       {row.source}:
                     </span>{' '}
@@ -413,7 +489,11 @@ export default function CostOfLivingSection() {
             </tbody>
           </table>
         </div>
-      </div>
+      </motion.div>
+      <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400 sm:hidden">
+        Scroll table horizontally to view all columns.
+      </p>
     </section>
   );
 }
+

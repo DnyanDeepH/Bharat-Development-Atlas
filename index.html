@@ -3,28 +3,84 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Bharat Development Atlas — Official Indicators (2014–2026) &amp; 2047 Roadmap</title>
+    <title>Bharat Development Atlas — Official Data (2014–2026)</title>
     <meta
       name="description"
-      content="Interactive public-data portal tracking Bharat's economic, infrastructure, social welfare, digital, and clean energy indicators from 2014 to 2026 alongside official Viksit Bharat 2047 targets and independent institutional assessments."
+      content="Explore Bharat's official economic, infrastructure, welfare, digital stack, and clean energy data (2014–2026) with interactive maps, budgets, and 2047 targets."
     />
-    <meta property="og:title" content="Bharat Development Atlas" />
+    <meta name="application-name" content="Bharat Development Atlas" />
+    <meta name="robots" content="index, follow" />
+
+    <!-- OpenGraph / Social Preview Cards -->
+    <meta property="og:site_name" content="Bharat Development Atlas" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Bharat Development Atlas — Official Data (2014–2026)" />
     <meta
       property="og:description"
-      content="Interactive public-data portal tracking Bharat's economic, infrastructure, social welfare, digital, and clean energy indicators from 2014 to 2026 alongside official Viksit Bharat 2047 targets."
+      content="Explore Bharat's official economic, infrastructure, welfare, digital stack, and clean energy data (2014–2026) with interactive maps, budgets, and 2047 targets."
     />
-    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/og-preview.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1376" />
+    <meta property="og:image:height" content="768" />
+    <meta
+      property="og:image:alt"
+      content="Editorial architectural illustration representing Bharat's development journey from 2014 to 2047"
+    />
+
+    <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Bharat Development Atlas — Official Data (2014–2026)" />
+    <meta
+      name="twitter:description"
+      content="Explore Bharat's official economic, infrastructure, welfare, digital stack, and clean energy data (2014–2026) with interactive maps, budgets, and 2047 targets."
+    />
+    <meta name="twitter:image" content="/og-preview.jpg" />
+    <meta
+      name="twitter:image:alt"
+      content="Editorial architectural illustration representing Bharat's development journey from 2014 to 2047"
+    />
+
+    <!-- PWA & Mobile Install Metadata -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#1E3A8A" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0F172A" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Bharat Atlas" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+
+    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+
+    <!-- Schema.org Structured Data -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Bharat Development Atlas",
+        "alternateName": "Bharat Atlas",
+        "applicationCategory": "ReferenceApplication",
+        "operatingSystem": "Web",
+        "description": "Interactive public-data portal tracking Bharat's economic, infrastructure, social welfare, digital public infrastructure, and clean energy indicators from 2014 to 2026 alongside Vision 2047 targets.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "INR"
+        }
+      }
+    </script>
   </head>
   <body class="bg-[#F8FAFC] text-[#0F172A] antialiased selection:bg-[#1E3A8A]/15 selection:text-[#1E3A8A]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
+
 

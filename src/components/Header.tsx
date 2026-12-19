@@ -14,6 +14,7 @@ import { useLanguage } from '../i18n/LanguageContext';
 import { LANGUAGE_OPTIONS } from '../i18n/translations';
 import { useTheme } from '../context/ThemeContext';
 import type { WorkspaceView } from './WorkspaceBar';
+import PWAInstallButton from './PWAInstallButton';
 
 interface HeaderProps {
   activeView: WorkspaceView;
@@ -234,6 +235,11 @@ export default function Header({
               )}
             </button>
 
+            {/* Install App (compact, only renders when installable or on iOS) */}
+            <div className="hidden sm:block">
+              <PWAInstallButton compact />
+            </div>
+
             {/* Primary Action: Export CSV */}
             <button
               type="button"
@@ -335,6 +341,11 @@ export default function Header({
                 <Search className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Quick Search (Ctrl + K)</span>
               </button>
+
+              <PWAInstallButton
+                fullWidth
+                onAction={() => setMobileOpen(false)}
+              />
 
               <button
                 type="button"

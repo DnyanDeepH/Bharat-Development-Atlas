@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { motion } from 'motion/react';
 import { ExternalLink } from 'lucide-react';
 import {
   INDEPENDENT_PERSPECTIVES,
@@ -18,7 +19,7 @@ export default function BalancedContextSection() {
   return (
     <section
       id="context-sources"
-      className="py-14 lg:py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
+      className="py-12 sm:py-14 lg:py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
     >
       {/* Part A: Independent Institutional Assessments & Structural Context */}
       <div className="pb-6 border-b border-slate-200 dark:border-slate-800">
@@ -51,11 +52,18 @@ export default function BalancedContextSection() {
         </p>
       </div>
 
-      <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
-        {INDEPENDENT_PERSPECTIVES.map((item) => (
-          <article
+      <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
+        {INDEPENDENT_PERSPECTIVES.map((item, idx) => (
+          <motion.article
             key={item.id}
-            className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 flex flex-col justify-between"
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              duration: 0.32,
+              delay: idx * 0.055,
+              ease: [0.16, 1, 0.3, 1],
+            }}
+            className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-xl p-5 sm:p-6 flex flex-col justify-between transition-colors"
           >
             <div>
               <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
@@ -85,12 +93,12 @@ export default function BalancedContextSection() {
               </span>
               {item.policyImplication}
             </div>
-          </article>
+          </motion.article>
         ))}
       </div>
 
       {/* Part B: Official Data Source Directory */}
-      <div className="mt-16 pt-12 border-t border-slate-200 dark:border-slate-800">
+      <div className="mt-14 sm:mt-16 pt-10 sm:pt-12 border-t border-slate-200 dark:border-slate-800">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6">
           <div>
             <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -109,7 +117,7 @@ export default function BalancedContextSection() {
           <div
             role="tablist"
             aria-label="Filter source portals"
-            className="inline-flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-800 rounded-lg shrink-0 w-fit"
+            className="inline-flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-800 rounded-lg shrink-0 max-w-full overflow-x-auto"
           >
             {(
               [
@@ -126,13 +134,21 @@ export default function BalancedContextSection() {
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => setPortalFilter(tab.id)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA] ${
+                  className={`relative px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA] ${
                     isActive
-                      ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-slate-50 shadow-xs'
+                      ? 'text-slate-950 dark:text-slate-50'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                   }`}
                 >
-                  {tab.label}
+                  {isActive && (
+                    <motion.span
+                      layoutId="portal-filter-tab"
+                      transition={{ type: 'spring', stiffness: 440, damping: 36 }}
+                      className="absolute inset-0 bg-white dark:bg-slate-700 rounded-md shadow-xs"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="relative z-10">{tab.label}</span>
                 </button>
               );
             })}
@@ -140,10 +156,17 @@ export default function BalancedContextSection() {
         </div>
 
         <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-200 dark:divide-slate-800">
-          {filteredPortals.map((portal) => (
-            <div
-              key={portal.name}
-              className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+          {filteredPortals.map((portal, idx) => (
+            <motion.div
+              key={`${portalFilter}-${portal.name}`}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: 0.22,
+                delay: Math.min(idx * 0.025, 0.22),
+                ease: [0.16, 1, 0.3, 1],
+              }}
+              className="px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
             >
               <div className="max-w-2xl">
                 <div className="flex flex-wrap items-center gap-2">
@@ -177,10 +200,11 @@ export default function BalancedContextSection() {
                 <span>Open Portal</span>
                 <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
               </a>
-            </div>
+            </motion.div>
           ))}
         </div>
       </div>
     </section>
   );
 }
+

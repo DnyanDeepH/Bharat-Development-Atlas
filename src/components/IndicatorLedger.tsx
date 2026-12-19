@@ -1,6 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowUpDown,
+  Bookmark,
   ChevronDown,
   ChevronUp,
   ExternalLink,
@@ -16,11 +18,14 @@ import {
 import { useLanguage } from '../i18n/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 
-type FilterOption = 'all' | SectorId;
+type FilterOption = 'all' | 'saved' | SectorId;
 type SortField = 'sector' | 'name' | 'change';
+
+const SAVED_STORAGE_KEY = 'bda_saved_indicators';
 
 const FILTER_TABS: { id: FilterOption; label: string }[] = [
   { id: 'all', label: 'All Sectors' },
+  { id: 'saved', label: 'Saved' },
   { id: 'economy', label: 'Economy' },
   { id: 'infrastructure', label: 'Infrastructure' },
   { id: 'welfare', label: 'Social Welfare' },
@@ -100,6 +105,20 @@ function IndicatorSparkline({
   );
 }
 
+function loadSavedIndicatorIds(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(SAVED_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((id): id is string => typeof id === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function IndicatorLedger() {
   const { t } = useLanguage();
   const { isDark } = useTheme();
@@ -110,13 +129,36 @@ export default function IndicatorLedger() {
   const [expandedId, setExpandedId] = useState<string | null>(
     INDICATOR_LEDGER[0].id
   );
+  const [savedIds, setSavedIds] = useState<string[]>(loadSavedIndicatorIds);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SAVED_STORAGE_KEY, JSON.stringify(savedIds));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [savedIds]);
+
+  const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
+
+  const toggleSaveIndicator = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setSavedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
 
   const filteredRows = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     const list = INDICATOR_LEDGER.filter((row) => {
-      const matchesSector =
-        sectorFilter === 'all' || row.sector === sectorFilter;
-      if (!matchesSector) return false;
+      if (sectorFilter === 'saved' && !savedSet.has(row.id)) return false;
+      if (
+        sectorFilter !== 'all' &&
+        sectorFilter !== 'saved' &&
+        row.sector !== sectorFilter
+      ) {
+        return false;
+      }
       if (!query) return true;
       return (
         row.name.toLowerCase().includes(query) ||
@@ -137,7 +179,7 @@ export default function IndicatorLedger() {
       }
       return sortAsc ? cmp : -cmp;
     });
-  }, [sectorFilter, searchQuery, sortField, sortAsc]);
+  }, [sectorFilter, searchQuery, sortField, sortAsc, savedSet]);
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -154,12 +196,12 @@ export default function IndicatorLedger() {
   };
 
   const gridColumns =
-    'grid-cols-[minmax(220px,2fr)_minmax(105px,0.9fr)_minmax(118px,0.95fr)_128px_minmax(115px,0.95fr)_minmax(135px,1.05fr)_40px]';
+    'grid-cols-[40px_minmax(210px,2fr)_minmax(100px,0.85fr)_minmax(112px,0.9fr)_124px_minmax(110px,0.9fr)_minmax(130px,1fr)_38px]';
 
   return (
     <section
       id="indicators"
-      className="py-14 lg:py-20 bg-white dark:bg-[#111827] border-t border-b border-slate-200 dark:border-slate-800"
+      className="py-12 sm:py-14 lg:py-20 bg-white dark:bg-[#111827] border-t border-b border-slate-200 dark:border-slate-800"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-slate-200 dark:border-slate-800">
@@ -172,8 +214,8 @@ export default function IndicatorLedger() {
             </h2>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 max-w-2xl">
               Hover any sparkline to inspect milestone points from 2014 to 2026,
-              or select a row for official ministry context and independent
-              policy notes.
+              bookmark indicators locally in your browser, or expand a row for
+              official ministry context.
             </p>
           </div>
 
@@ -194,15 +236,16 @@ export default function IndicatorLedger() {
           </div>
         </div>
 
-        {/* Sector Filter Bar */}
+        {/* Sector Filter Bar with sliding layoutId highlight */}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
           <div
             role="tablist"
             aria-label="Filter indicators by sector"
-            className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg"
+            className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg overflow-x-auto max-w-full"
           >
             {FILTER_TABS.map((tab) => {
               const isActive = sectorFilter === tab.id;
+              const isSavedTab = tab.id === 'saved';
               return (
                 <button
                   key={tab.id}
@@ -210,13 +253,36 @@ export default function IndicatorLedger() {
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => setSectorFilter(tab.id)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA] ${
+                  className={`relative px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA] ${
                     isActive
-                      ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-slate-50 shadow-xs'
+                      ? 'text-slate-950 dark:text-slate-50'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                   }`}
                 >
-                  {tab.label}
+                  {isActive && (
+                    <motion.span
+                      layoutId="ledger-sector-tab"
+                      transition={{ type: 'spring', stiffness: 440, damping: 36 }}
+                      className="absolute inset-0 bg-white dark:bg-slate-700 rounded-md shadow-xs"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="relative z-10 inline-flex items-center gap-1.5">
+                    {isSavedTab && (
+                      <Bookmark
+                        className={`w-3 h-3 ${
+                          savedIds.length > 0
+                            ? 'text-[#1E3A8A] dark:text-[#60A5FA] fill-current'
+                            : ''
+                        }`}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>
+                      {tab.label}
+                      {isSavedTab ? ` (${savedIds.length})` : ''}
+                    </span>
+                  </span>
                 </button>
               );
             })}
@@ -232,17 +298,21 @@ export default function IndicatorLedger() {
           {filteredRows.length === 0 ? (
             <div className="py-14 px-6 text-center">
               <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                No official indicators match “{searchQuery}”.
+                {sectorFilter === 'saved' && !searchQuery
+                  ? 'No indicators saved yet.'
+                  : `No official indicators match “${searchQuery}”.`}
               </p>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Try clearing your search term or switching back to all sectors.
+                {sectorFilter === 'saved' && !searchQuery
+                  ? 'Click the bookmark icon on any row to keep it saved in this browser.'
+                  : 'Try clearing your search term or switching back to all sectors.'}
               </p>
               <button
                 type="button"
                 onClick={resetFilters}
                 className="mt-4 px-4 py-2 text-xs font-semibold text-white bg-[#1E3A8A] dark:bg-[#2563EB] hover:bg-[#172E6E] dark:hover:bg-[#1D4ED8] rounded-lg transition-colors cursor-pointer"
               >
-                Reset Filters
+                Show All Indicators
               </button>
             </div>
           ) : (
@@ -252,7 +322,10 @@ export default function IndicatorLedger() {
                   <tr
                     className={`bg-[#F8FAFC] dark:bg-[#162033] border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 grid ${gridColumns} items-center`}
                   >
-                    <th className="py-3 pl-5 pr-3">
+                    <th className="py-3 pl-3 pr-1 text-center">
+                      <span className="sr-only">Save</span>
+                    </th>
+                    <th className="py-3 pl-2 pr-3">
                       <button
                         type="button"
                         onClick={() => handleSort('name')}
@@ -288,8 +361,9 @@ export default function IndicatorLedger() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
-                  {filteredRows.map((row) => {
+                  {filteredRows.map((row, idx) => {
                     const isExpanded = expandedId === row.id;
+                    const isSaved = savedSet.has(row.id);
                     const baseColor = SECTOR_META[row.sector].color;
                     const sectorColor = isDark
                       ? baseColor === '#1E3A8A'
@@ -303,8 +377,15 @@ export default function IndicatorLedger() {
                               : '#A78BFA'
                       : baseColor;
                     return (
-                      <tr
+                      <motion.tr
                         key={row.id}
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{
+                          duration: 0.2,
+                          delay: Math.min(idx * 0.02, 0.22),
+                          ease: [0.16, 1, 0.3, 1],
+                        }}
                         className="group transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40 block"
                       >
                         <td className="p-0 block">
@@ -323,7 +404,35 @@ export default function IndicatorLedger() {
                             }}
                             className={`w-full text-left grid ${gridColumns} items-center py-3 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA]`}
                           >
-                            <div className="pl-5 pr-3">
+                            <div className="pl-3 pr-1 flex justify-center">
+                              <button
+                                type="button"
+                                onClick={(e) => toggleSaveIndicator(row.id, e)}
+                                aria-label={
+                                  isSaved
+                                    ? `Remove ${row.name} from saved indicators`
+                                    : `Save ${row.name} locally`
+                                }
+                                aria-pressed={isSaved}
+                                title={
+                                  isSaved
+                                    ? 'Saved in browser (click to remove)'
+                                    : 'Save indicator locally'
+                                }
+                                className={`p-1 rounded-md transition-colors cursor-pointer ${
+                                  isSaved
+                                    ? 'text-[#1E3A8A] dark:text-[#60A5FA]'
+                                    : 'text-slate-300 dark:text-slate-600 hover:text-slate-600 dark:hover:text-slate-300'
+                                }`}
+                              >
+                                <Bookmark
+                                  className={`w-3.5 h-3.5 ${isSaved ? 'fill-current' : ''}`}
+                                  aria-hidden="true"
+                                />
+                              </button>
+                            </div>
+
+                            <div className="pl-2 pr-3">
                               <div className="font-semibold text-slate-900 dark:text-slate-100">
                                 {row.name}
                               </div>
@@ -387,43 +496,56 @@ export default function IndicatorLedger() {
                             </div>
                           </div>
 
-                          {isExpanded && (
-                            <div className="px-5 pb-5 pt-3 bg-[#F8FAFC] dark:bg-[#162033] border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-6">
-                              <div>
-                                <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                                  Official Record &amp; Policy Context
-                                </div>
-                                <p className="mt-1.5 text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
-                                  {row.summary}
-                                </p>
-                                <div className="mt-3">
-                                  <a
-                                    href={row.sourceUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E3A8A] dark:text-[#60A5FA] hover:underline"
-                                  >
-                                    <span>Verify on {row.officialSource}</span>
-                                    <ExternalLink
-                                      className="w-3.5 h-3.5"
-                                      aria-hidden="true"
-                                    />
-                                  </a>
-                                </div>
-                              </div>
+                          <AnimatePresence initial={false}>
+                            {isExpanded && (
+                              <motion.div
+                                initial={{ height: 0, opacity: 0 }}
+                                animate={{ height: 'auto', opacity: 1 }}
+                                exit={{ height: 0, opacity: 0 }}
+                                transition={{
+                                  duration: 0.22,
+                                  ease: [0.16, 1, 0.3, 1],
+                                }}
+                                className="overflow-hidden"
+                              >
+                                <div className="px-5 pb-5 pt-3 bg-[#F8FAFC] dark:bg-[#162033] border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-6">
+                                  <div>
+                                    <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                                      Official Record &amp; Policy Context
+                                    </div>
+                                    <p className="mt-1.5 text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
+                                      {row.summary}
+                                    </p>
+                                    <div className="mt-3">
+                                      <a
+                                        href={row.sourceUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E3A8A] dark:text-[#60A5FA] hover:underline"
+                                      >
+                                        <span>Verify on {row.officialSource}</span>
+                                        <ExternalLink
+                                          className="w-3.5 h-3.5"
+                                          aria-hidden="true"
+                                        />
+                                      </a>
+                                    </div>
+                                  </div>
 
-                              <div>
-                                <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                                  Independent Context &amp; Key Considerations
+                                  <div>
+                                    <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                                      Independent Context &amp; Key Considerations
+                                    </div>
+                                    <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                                      {row.contextNote}
+                                    </p>
+                                  </div>
                                 </div>
-                                <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                                  {row.contextNote}
-                                </p>
-                              </div>
-                            </div>
-                          )}
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
                         </td>
-                      </tr>
+                      </motion.tr>
                     );
                   })}
                 </tbody>
@@ -431,7 +553,15 @@ export default function IndicatorLedger() {
             </div>
           )}
         </div>
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+          <span>
+            Saved indicators stay in this browser via local storage—no account
+            required.
+          </span>
+          <span className="sm:hidden">Scroll horizontally to view all columns</span>
+        </div>
       </div>
     </section>
   );
 }
+
