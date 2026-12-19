@@ -1,7 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as echarts from 'echarts';
+import { Check, Download } from 'lucide-react';
 import type { BudgetYearData } from '../data/extendedModulesData';
 import { useTheme } from '../context/ThemeContext';
+import { downloadDataUrl } from '../utils/downloadSnapshot';
 
 interface BudgetSankeyChartProps {
   budget: BudgetYearData;
@@ -35,6 +37,21 @@ export default function BudgetSankeyChart({
   onSelectRef.current = onSelectSlice;
 
   const { isDark } = useTheme();
+  const [savedNotice, setSavedNotice] = useState(false);
+
+  const handleSavePng = () => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const dataUrl = chart.getDataURL({
+      type: 'png',
+      pixelRatio: 2,
+      backgroundColor: isDark ? '#162033' : '#F8FAFC',
+    });
+    const slug = budget.label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    downloadDataUrl(dataUrl, `bharat-budget-sankey-${slug}.png`);
+    setSavedNotice(true);
+    window.setTimeout(() => setSavedNotice(false), 1800);
+  };
 
   useEffect(() => {
     const el = containerRef.current;
@@ -250,11 +267,37 @@ export default function BudgetSankeyChart({
   }, [budget, isDark, selectedLabel]);
 
   return (
-    <div
-      ref={containerRef}
-      role="img"
-      aria-label={`Interactive Sankey flow diagram of Bharat's ${budget.label} showing revenue sources flowing into the Union Budget pool and out to expenditure categories.`}
-      className="w-full h-[360px] sm:h-[420px] lg:h-[450px]"
-    />
+    <div className="relative">
+      <div className="flex justify-end mb-1">
+        <button
+          type="button"
+          onClick={handleSavePng}
+          aria-label="Save budget Sankey flow as PNG"
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-md border transition-colors cursor-pointer ${
+            savedNotice
+              ? 'bg-emerald-600 border-emerald-600 text-white'
+              : 'bg-white dark:bg-[#111827] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-500'
+          }`}
+        >
+          {savedNotice ? (
+            <>
+              <Check className="w-3 h-3" aria-hidden="true" />
+              <span>Saved PNG</span>
+            </>
+          ) : (
+            <>
+              <Download className="w-3 h-3" aria-hidden="true" />
+              <span>Save PNG</span>
+            </>
+          )}
+        </button>
+      </div>
+      <div
+        ref={containerRef}
+        role="img"
+        aria-label={`Interactive Sankey flow diagram of Bharat's ${budget.label} showing revenue sources flowing into the Union Budget pool and out to expenditure categories.`}
+        className="w-full h-[360px] sm:h-[420px] lg:h-[450px]"
+      />
+    </div>
   );
 }

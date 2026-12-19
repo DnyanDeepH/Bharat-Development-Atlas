@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type ComponentRef } from 'react';
+import { useEffect, useMemo, useRef, type ComponentRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Environment, Html, Lightformer, OrbitControls } from '@react-three/drei';
@@ -11,19 +11,23 @@ import {
 } from '../data/indiaMapGeo';
 import { STATE_PROFILES, type StateProfile } from '../data/extendedModulesData';
 import {
+  CORRIDOR_ROUTES_3D,
   ISRO_GROUND_STATIONS,
+  PARLIAMENT_SEATS_BY_ID,
   buildAllBharatStateGeometries,
   createOceanPlinthTexture,
   createSatSolarTexture,
   svgToWorldXZ,
+  type CorridorRoute3D,
   type ParsedStateGeometry,
 } from '../utils/bharatGeo3D';
 import type { MapMetricKey } from './IndiaChoroplethMap';
 
 export type SceneViewMode = 'atlas' | 'orbital';
+export type Atlas3DMetricKey = MapMetricKey | 'parliament';
 
 export interface Bharat3DSceneProps {
-  metric: MapMetricKey;
+  metric: Atlas3DMetricKey;
   viewMode: SceneViewMode;
   selectedStateId: string;
   hoveredStateId: string | null;
@@ -31,17 +35,25 @@ export interface Bharat3DSceneProps {
   onHoverState: (id: string | null) => void;
   showSatellites: boolean;
   showIsroLinks: boolean;
+  showCorridors: boolean;
+  selectedCorridorId: string | null;
+  onSelectCorridor: (id: string | null) => void;
   showLabels: boolean;
   showGraticule: boolean;
   autoOrbit: boolean;
   resetCounter: number;
   focusRequest: { id: string; nonce: number } | null;
+  corridorFocusRequest?: { id: string; nonce: number } | null;
+  captureRef?: MutableRefObject<(() => string | null) | null>;
   isDark: boolean;
   isSoftwareGl: boolean;
 }
 
 const LIGHT_RAMP = ['#DBEAFE', '#93C5FD', '#3B82F6', '#1D4ED8', '#1E3A8A'];
 const DARK_RAMP = ['#172554', '#1E3A8A', '#1D4ED8', '#3B82F6', '#60A5FA'];
+
+const PARLIAMENT_LIGHT_RAMP = ['#EDE9FE', '#C4B5FD', '#8B5CF6', '#6D28D9', '#4C1D95'];
+const PARLIAMENT_DARK_RAMP = ['#2E1065', '#4C1D95', '#6D28D9', '#8B5CF6', '#C4B5FD'];
 
 const ATLAS_CAM_POS = new THREE.Vector3(0.45, 8.6, 10.1);
 const ATLAS_TARGET = new THREE.Vector3(0, 0.25, 0.15);
@@ -56,7 +68,14 @@ const _targetLook = new THREE.Vector3();
 const _curvePts: THREE.Vector3[] = [];
 const _colorTmp = new THREE.Color();
 
-function getMetricNumeric(state: StateProfile | undefined, metric: MapMetricKey): number | null {
+function getMetricNumeric(
+  state: StateProfile | undefined,
+  stateId: string,
+  metric: Atlas3DMetricKey
+): number | null {
+  if (metric === 'parliament') {
+    return PARLIAMENT_SEATS_BY_ID[stateId]?.lokSabha ?? null;
+  }
   if (!state) return null;
   switch (metric) {
     case 'perCapita':
@@ -72,8 +91,15 @@ function getMetricNumeric(state: StateProfile | undefined, metric: MapMetricKey)
   }
 }
 
-function getMetricStats(metric: MapMetricKey): { min: number; max: number } {
-  const vals = STATE_PROFILES.map((s) => getMetricNumeric(s, metric)).filter(
+function getMetricStats(metric: Atlas3DMetricKey): { min: number; max: number } {
+  if (metric === 'parliament') {
+    const vals = Object.values(PARLIAMENT_SEATS_BY_ID).map((e) => e.lokSabha);
+    return {
+      min: Math.min(...vals),
+      max: Math.max(...vals),
+    };
+  }
+  const vals = STATE_PROFILES.map((s) => getMetricNumeric(s, s.id, metric)).filter(
     (v): v is number => v !== null
   );
   return {
@@ -86,6 +112,7 @@ function getStateColorHex(
   val: number | null,
   min: number,
   max: number,
+  metric: Atlas3DMetricKey,
   isDark: boolean,
   isSelected: boolean,
   isHovered: boolean
@@ -93,7 +120,14 @@ function getStateColorHex(
   if (isSelected) return isDark ? '#FBBF24' : '#D97706';
   if (isHovered) return isDark ? '#38BDF8' : '#0EA5E9';
   if (val === null) return isDark ? '#334155' : '#CBD5E1';
-  const ramp = isDark ? DARK_RAMP : LIGHT_RAMP;
+  const ramp =
+    metric === 'parliament'
+      ? isDark
+        ? PARLIAMENT_DARK_RAMP
+        : PARLIAMENT_LIGHT_RAMP
+      : isDark
+        ? DARK_RAMP
+        : LIGHT_RAMP;
   const ratio = Math.min(1, Math.max(0, (val - min) / Math.max(0.001, max - min)));
   const idx = Math.min(ramp.length - 1, Math.floor(ratio * ramp.length));
   return ramp[idx];
@@ -248,7 +282,7 @@ function ExtrudedStateMesh({
 }: {
   parsed: ParsedStateGeometry;
   profile: StateProfile | undefined;
-  metric: MapMetricKey;
+  metric: Atlas3DMetricKey;
   minVal: number;
   maxVal: number;
   isSelected: boolean;
@@ -260,9 +294,9 @@ function ExtrudedStateMesh({
 }) {
   const groupRef = useRef<THREE.Group | null>(null);
   const currentHRef = useRef(0.24);
-  const val = getMetricNumeric(profile, metric);
+  const val = getMetricNumeric(profile, parsed.shapeMeta.id, metric);
   const targetH = getStateTargetHeight(val, minVal, maxVal, parsed.isCompactPin, isSelected, isHovered);
-  const colorHex = getStateColorHex(val, minVal, maxVal, isDark, isSelected, isHovered);
+  const colorHex = getStateColorHex(val, minVal, maxVal, metric, isDark, isSelected, isHovered);
 
   const lineObjects = useMemo(() => {
     const borderColor = isSelected
@@ -716,12 +750,239 @@ function IsroOrbitalFleet({
   );
 }
 
-// Camera Controller smoothly damping between Atlas, Orbital, and Focus-State views
+// Elevated 3D Mega Project Transport Corridors (Bullet Train, Expressways, EDFC/WDFC, USBRL)
+function MegaProjectCorridors({
+  visible,
+  selectedCorridorId,
+  onSelectCorridor,
+  autoOrbit,
+  isDark,
+}: {
+  visible: boolean;
+  selectedCorridorId: string | null;
+  onSelectCorridor: (id: string | null) => void;
+  autoOrbit: boolean;
+  isDark: boolean;
+}) {
+  const pulseRefs = useRef<Array<THREE.Mesh | null>>([]);
+  const elapsedRef = useRef(0);
+
+  const builtRoutes = useMemo(() => {
+    return CORRIDOR_ROUTES_3D.map((route: CorridorRoute3D) => {
+      const y = route.elevation + 0.16;
+      const pts = route.waypoints.map((wp, idx) => {
+        const archLift = idx === 0 || idx === route.waypoints.length - 1 ? 0 : 0.05;
+        return new THREE.Vector3(wp.x, y + archLift, wp.z);
+      });
+      const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.35);
+      const tubeGeo = new THREE.TubeGeometry(curve, 64, 0.032, 8, false);
+      const selectedTubeGeo = new THREE.TubeGeometry(curve, 64, 0.052, 10, false);
+      const hitGeo = new THREE.TubeGeometry(curve, 48, 0.095, 6, false);
+      return {
+        route,
+        curve,
+        tubeGeo,
+        selectedTubeGeo,
+        hitGeo,
+        pts,
+        y,
+      };
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      builtRoutes.forEach((b) => {
+        b.tubeGeo.dispose();
+        b.selectedTubeGeo.dispose();
+        b.hitGeo.dispose();
+      });
+    };
+  }, [builtRoutes]);
+
+  useFrame((_, rawDelta) => {
+    if (!visible) return;
+    const dt = Math.min(0.05, rawDelta);
+    if (autoOrbit) {
+      elapsedRef.current += dt;
+    }
+    const t = elapsedRef.current;
+    builtRoutes.forEach((b, i) => {
+      const bead = pulseRefs.current[i];
+      if (!bead) return;
+      const speed = b.route.category === 'High-Speed Rail' ? 0.34 : b.route.category === 'Expressway' ? 0.22 : 0.16;
+      const u = (t * speed + i * 0.17) % 1;
+      b.curve.getPointAt(u, _tmpVecA);
+      bead.position.copy(_tmpVecA);
+    });
+  });
+
+  if (!visible) return null;
+
+  const hasSelection = Boolean(selectedCorridorId);
+
+  return (
+    <group>
+      {builtRoutes.map(({ route, tubeGeo, selectedTubeGeo, hitGeo, pts }, idx) => {
+        const isSelected = selectedCorridorId === route.id;
+        const opacity = isSelected ? 1 : hasSelection ? 0.28 : 0.88;
+        const firstWp = route.waypoints[0];
+        const lastWp = route.waypoints[route.waypoints.length - 1];
+        const firstPt = pts[0];
+        const lastPt = pts[pts.length - 1];
+
+        return (
+          <group key={route.id}>
+            {/* Invisible generous hit tube for easy clicking */}
+            <mesh
+              geometry={hitGeo}
+              onPointerOver={(e) => {
+                e.stopPropagation();
+                document.body.style.cursor = 'pointer';
+              }}
+              onPointerOut={(e) => {
+                e.stopPropagation();
+                document.body.style.cursor = 'auto';
+              }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectCorridor(isSelected ? null : route.id);
+              }}
+            >
+              <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+            </mesh>
+
+            {/* Primary glowing elevated viaduct tube */}
+            <mesh geometry={isSelected ? selectedTubeGeo : tubeGeo}>
+              <meshStandardMaterial
+                color={route.color}
+                emissive={route.color}
+                emissiveIntensity={isSelected ? 0.72 : 0.28}
+                metalness={0.35}
+                roughness={0.28}
+                transparent={opacity < 1}
+                opacity={opacity}
+              />
+            </mesh>
+
+            {/* Waypoint piers & station beacons */}
+            {pts.map((pt, wpIdx) => {
+              const isEndpoint = wpIdx === 0 || wpIdx === pts.length - 1;
+              const pierH = Math.max(0.2, pt.y - 0.22);
+              return (
+                <group key={`${route.id}-wp-${wpIdx}`}>
+                  {/* Slender architectural pier down to landmass */}
+                  {(isEndpoint || isSelected || wpIdx % 2 === 0) && (
+                    <mesh position={[pt.x, 0.22 + pierH / 2, pt.z]}>
+                      <cylinderGeometry args={[0.011, 0.015, pierH, 6]} />
+                      <meshStandardMaterial
+                        color={isSelected ? route.color : isDark ? '#64748B' : '#475569'}
+                        metalness={0.55}
+                        roughness={0.38}
+                        transparent={opacity < 1}
+                        opacity={isSelected ? 0.88 : hasSelection ? 0.16 : 0.55}
+                      />
+                    </mesh>
+                  )}
+                  <mesh position={[pt.x, pt.y, pt.z]}>
+                    <sphereGeometry args={[isEndpoint ? (isSelected ? 0.075 : 0.056) : isSelected ? 0.052 : 0.036, 12, 10]} />
+                    <meshStandardMaterial
+                      color={isSelected ? '#FFFFFF' : route.color}
+                      emissive={route.color}
+                      emissiveIntensity={isSelected ? 0.9 : 0.35}
+                      roughness={0.22}
+                      transparent={opacity < 1}
+                      opacity={opacity}
+                    />
+                  </mesh>
+                </group>
+              );
+            })}
+
+            {/* Moving transit pulse bead along corridor */}
+            <mesh
+              ref={(el) => {
+                pulseRefs.current[idx] = el;
+              }}
+              visible={!hasSelection || isSelected}
+            >
+              <sphereGeometry args={[isSelected ? 0.078 : 0.052, 12, 10]} />
+              <meshBasicMaterial color={isDark ? '#FFFFFF' : '#0F172A'} />
+            </mesh>
+
+            {/* Terminal labels shown cleanly when a corridor is selected */}
+            {isSelected && (
+              <>
+                <Html
+                  position={[firstPt.x, firstPt.y + 0.26, firstPt.z]}
+                  center
+                  distanceFactor={15}
+                  zIndexRange={[15, 0]}
+                  style={{ pointerEvents: 'none' }}
+                >
+                  <span
+                    className={`px-2 py-0.5 rounded text-[10px] font-semibold whitespace-nowrap border shadow-sm ${
+                      isDark
+                        ? 'bg-[#0B1120] text-slate-100 border-slate-600'
+                        : 'bg-white text-slate-900 border-slate-300'
+                    }`}
+                  >
+                    {firstWp.name}
+                  </span>
+                </Html>
+                <Html
+                  position={[lastPt.x, lastPt.y + 0.26, lastPt.z]}
+                  center
+                  distanceFactor={15}
+                  zIndexRange={[15, 0]}
+                  style={{ pointerEvents: 'none' }}
+                >
+                  <span
+                    className={`px-2 py-0.5 rounded text-[10px] font-semibold whitespace-nowrap border shadow-sm ${
+                      isDark
+                        ? 'bg-[#0B1120] text-slate-100 border-slate-600'
+                        : 'bg-white text-slate-900 border-slate-300'
+                    }`}
+                  >
+                    {lastWp.name}
+                  </span>
+                </Html>
+              </>
+            )}
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+// Exposes synchronous WebGL PNG capture without enabling preserveDrawingBuffer
+function SnapshotBridge({
+  captureRef,
+}: {
+  captureRef?: MutableRefObject<(() => string | null) | null>;
+}) {
+  const { gl, scene, camera } = useThree();
+  useEffect(() => {
+    if (!captureRef) return;
+    captureRef.current = () => {
+      gl.render(scene, camera);
+      return gl.domElement.toDataURL('image/png');
+    };
+    return () => {
+      captureRef.current = null;
+    };
+  }, [camera, captureRef, gl, scene]);
+  return null;
+}
+
+// Camera Controller smoothly damping between Atlas, Orbital, Focus-State, and Corridor views
 function CameraRig({
   viewMode,
   autoOrbit,
   resetCounter,
   focusRequest,
+  corridorFocusRequest,
   parsedStates,
   isSoftwareGl,
 }: {
@@ -729,6 +990,7 @@ function CameraRig({
   autoOrbit: boolean;
   resetCounter: number;
   focusRequest: { id: string; nonce: number } | null;
+  corridorFocusRequest?: { id: string; nonce: number } | null;
   parsedStates: ParsedStateGeometry[];
   isSoftwareGl: boolean;
 }) {
@@ -738,6 +1000,7 @@ function CameraRig({
   const lastViewRef = useRef<SceneViewMode>(viewMode);
   const lastResetRef = useRef(resetCounter);
   const lastFocusNonceRef = useRef(focusRequest?.nonce ?? 0);
+  const lastCorridorNonceRef = useRef(corridorFocusRequest?.nonce ?? 0);
 
   useEffect(() => {
     if (viewMode !== lastViewRef.current || resetCounter !== lastResetRef.current) {
@@ -765,6 +1028,26 @@ function CameraRig({
       }
     }
   }, [focusRequest, parsedStates]);
+
+  useEffect(() => {
+    if (corridorFocusRequest && corridorFocusRequest.nonce !== lastCorridorNonceRef.current) {
+      lastCorridorNonceRef.current = corridorFocusRequest.nonce;
+      const route = CORRIDOR_ROUTES_3D.find((r) => r.id === corridorFocusRequest.id);
+      if (route && route.waypoints.length > 0) {
+        let sumX = 0;
+        let sumZ = 0;
+        for (const wp of route.waypoints) {
+          sumX += wp.x;
+          sumZ += wp.z;
+        }
+        const cx = sumX / route.waypoints.length;
+        const cz = sumZ / route.waypoints.length;
+        _targetLook.set(cx, 1.15, cz);
+        _targetCam.set(cx + 1.4, 5.8, cz + 5.8);
+        tweeningRef.current = true;
+      }
+    }
+  }, [corridorFocusRequest]);
 
   useFrame((_, rawDelta) => {
     const controls = controlsRef.current;
@@ -927,6 +1210,15 @@ function InnerBharatScene(props: Bharat3DSceneProps) {
         ))}
       </group>
 
+      {/* Mega Project 3D Corridors (Bullet Train, Expressways, DFCs, USBRL) */}
+      <MegaProjectCorridors
+        visible={props.showCorridors}
+        selectedCorridorId={props.selectedCorridorId}
+        onSelectCorridor={props.onSelectCorridor}
+        autoOrbit={props.autoOrbit}
+        isDark={isDark}
+      />
+
       {/* ISRO Orbiting Fleet & Ground Station Downlinks */}
       <IsroOrbitalFleet
         solarTex={solarTex}
@@ -936,11 +1228,14 @@ function InnerBharatScene(props: Bharat3DSceneProps) {
         autoOrbit={props.autoOrbit}
       />
 
+      <SnapshotBridge captureRef={props.captureRef} />
+
       <CameraRig
         viewMode={props.viewMode}
         autoOrbit={props.autoOrbit}
         resetCounter={props.resetCounter}
         focusRequest={props.focusRequest}
+        corridorFocusRequest={props.corridorFocusRequest}
         parsedStates={parsedStates}
         isSoftwareGl={props.isSoftwareGl}
       />

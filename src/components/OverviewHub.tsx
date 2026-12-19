@@ -1,5 +1,12 @@
 import { motion } from 'motion/react';
-import { ArrowRight, Newspaper } from 'lucide-react';
+import {
+  ArrowRight,
+  BarChart3,
+  GitFork,
+  Layers,
+  Newspaper,
+  Satellite,
+} from 'lucide-react';
 import cardStatesBudgetImg from '../assets/images/card_states_budget_1797678264636.jpg';
 import cardIndicatorsDpiImg from '../assets/images/card_indicators_dpi_1797678264027.jpg';
 import cardSchemesParliamentImg from '../assets/images/card_schemes_parliament_1797678263149.jpg';
@@ -8,8 +15,17 @@ import cardFiscalSourcesImg from '../assets/images/card_fiscal_sources_179767826
 import type { WorkspaceView } from './WorkspaceBar';
 import { useLanguage } from '../i18n/LanguageContext';
 
+export interface Overview3DLaunchOptions {
+  showCorridors?: boolean;
+  metric?: 'perCapita' | 'parliament';
+}
+
 interface OverviewHubProps {
   onNavigateView: (view: WorkspaceView, subModuleId?: string) => void;
+  onOpen3DModal?: (
+    mode: 'atlas' | 'orbital',
+    options?: Overview3DLaunchOptions
+  ) => void;
 }
 
 interface HubWorkspaceCard {
@@ -251,10 +267,70 @@ function WorkspaceIllustratedCard({
   );
 }
 
-export default function OverviewHub({ onNavigateView }: OverviewHubProps) {
+export default function OverviewHub({
+  onNavigateView,
+  onOpen3DModal,
+}: OverviewHubProps) {
   const { t } = useLanguage();
   const topRow = ILLUSTRATED_WORKSPACES.slice(0, 3);
   const bottomRow = ILLUSTRATED_WORKSPACES.slice(3, 5);
+
+  const quickLaunchItems = [
+    {
+      id: '3d-atlas',
+      eyebrow: 'Three.js · 3D Atlas',
+      title: '3D Bharat Map & Corridors',
+      description:
+        'Extrude all 36 states by NSDP or Lok Sabha seats with 7 interactive Bullet Train, Expressway & DFC routes.',
+      cta: 'Launch 3D Atlas',
+      icon: Layers,
+      accentClass:
+        'text-[#1E3A8A] dark:text-[#60A5FA] bg-blue-50 dark:bg-blue-950/60 border-blue-200/80 dark:border-blue-800/70',
+      onClick: () =>
+        onOpen3DModal
+          ? onOpen3DModal('atlas', { showCorridors: true, metric: 'perCapita' })
+          : onNavigateView('states-budget', 'states-explorer'),
+    },
+    {
+      id: '3d-orbital',
+      eyebrow: 'Three.js · Aerospace',
+      title: 'ISRO Orbital Satellite View',
+      description:
+        'Inspect Cartosat-3 imaging swath, NavIC constellation, Bharatiya Antariksh Station & live downlink arcs.',
+      cta: 'Open Orbital View',
+      icon: Satellite,
+      accentClass:
+        'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 border-amber-200/80 dark:border-amber-800/70',
+      onClick: () =>
+        onOpen3DModal
+          ? onOpen3DModal('orbital', { showCorridors: false })
+          : onNavigateView('defence-roadmap', 'defence-space'),
+    },
+    {
+      id: 'budget-sankey',
+      eyebrow: 'ECharts · Flow Diagram',
+      title: 'Union Budget Sankey Flow',
+      description:
+        'Trace every rupee from taxes & borrowings through the Consolidated Fund out to capex, interest & states.',
+      cta: 'Open Sankey Flow',
+      icon: GitFork,
+      accentClass:
+        'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200/80 dark:border-emerald-800/70',
+      onClick: () => onNavigateView('states-budget', 'budget-explorer'),
+    },
+    {
+      id: 'racing-bars',
+      eyebrow: 'ECharts · Animated Timeline',
+      title: '2014–2026 Racing Bar Chart',
+      description:
+        'Watch solar power, UPI, tap water, metro rail, airports & GDP re-rank year by year with PNG export.',
+      cta: 'Open Race Chart',
+      icon: BarChart3,
+      accentClass:
+        'text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-950/50 border-violet-200/80 dark:border-violet-800/70',
+      onClick: () => onNavigateView('indicators', 'time-machine'),
+    },
+  ];
 
   return (
     <section
@@ -292,6 +368,51 @@ export default function OverviewHub({ onNavigateView }: OverviewHubProps) {
           <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
       </motion.div>
+
+      {/* Interactive 3D & Data Studio Quick-Launch Strip */}
+      <div className="mt-7 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {quickLaunchItems.map((item, idx) => {
+          const Icon = item.icon;
+          return (
+            <motion.button
+              key={item.id}
+              type="button"
+              onClick={item.onClick}
+              initial={{ opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.34, delay: idx * 0.05, ease: EASE_OUT }}
+              className="group text-left bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 hover:border-[#1E3A8A]/45 dark:hover:border-[#60A5FA]/45 rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-4 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A]"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <div
+                    className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${item.accentClass}`}
+                  >
+                    <Icon className="w-4 h-4" aria-hidden="true" />
+                  </div>
+                  <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                    {item.eyebrow}
+                  </span>
+                </div>
+                <h3 className="mt-3 font-serif text-base font-semibold text-slate-950 dark:text-slate-50 group-hover:text-[#1E3A8A] dark:group-hover:text-[#60A5FA] transition-colors leading-snug">
+                  {item.title}
+                </h3>
+                <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {item.description}
+                </p>
+              </div>
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E3A8A] dark:text-[#60A5FA]">
+                <span>{item.cta}</span>
+                <ArrowRight
+                  className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </div>
+            </motion.button>
+          );
+        })}
+      </div>
 
       {/* Balanced Editorial 3 + 2 Illustrated Bento Grid */}
       <div className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-6">

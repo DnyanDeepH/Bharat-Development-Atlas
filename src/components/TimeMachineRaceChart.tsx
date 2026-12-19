@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as echarts from 'echarts';
 import { motion } from 'motion/react';
+import { Check, Download } from 'lucide-react';
 import { TIME_MACHINE_YEARS } from '../data/interactiveModulesData';
 import { useTheme } from '../context/ThemeContext';
+import { downloadDataUrl } from '../utils/downloadSnapshot';
 
 type RaceMode = 'milestonePct' | 'multiplier';
 
@@ -104,10 +106,27 @@ export default function TimeMachineRaceChart({
 }: TimeMachineRaceChartProps) {
   const { isDark } = useTheme();
   const [mode, setMode] = useState<RaceMode>('milestonePct');
+  const [savedNotice, setSavedNotice] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
 
   const activeRecord = TIME_MACHINE_YEARS[yearIndex];
+
+  const handleSavePng = () => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const dataUrl = chart.getDataURL({
+      type: 'png',
+      pixelRatio: 2,
+      backgroundColor: isDark ? '#111827' : '#FFFFFF',
+    });
+    downloadDataUrl(
+      dataUrl,
+      `bharat-time-machine-${activeRecord.year}-${mode}.png`
+    );
+    setSavedNotice(true);
+    window.setTimeout(() => setSavedNotice(false), 1800);
+  };
 
   const activeMetrics = useMemo(
     () =>
@@ -312,43 +331,68 @@ export default function TimeMachineRaceChart({
           </h3>
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Racing bar chart scale"
-          className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg w-fit shrink-0"
-        >
-          {(
-            [
-              { id: 'milestonePct', label: '% of 2026 Target' },
-              { id: 'multiplier', label: 'Growth Multiplier (×)' },
-            ] as const
-          ).map((tab) => {
-            const active = mode === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setMode(tab.id)}
-                className={`relative px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                  active
-                    ? 'text-slate-950 dark:text-slate-50 font-semibold'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="time-machine-race-mode"
-                    transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                    className="absolute inset-0 bg-white dark:bg-slate-700 rounded-md shadow-xs"
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="relative z-10">{tab.label}</span>
-              </button>
-            );
-          })}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div
+            role="tablist"
+            aria-label="Racing bar chart scale"
+            className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg w-fit shrink-0"
+          >
+            {(
+              [
+                { id: 'milestonePct', label: '% of 2026 Target' },
+                { id: 'multiplier', label: 'Growth Multiplier (×)' },
+              ] as const
+            ).map((tab) => {
+              const active = mode === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setMode(tab.id)}
+                  className={`relative px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    active
+                      ? 'text-slate-950 dark:text-slate-50 font-semibold'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="time-machine-race-mode"
+                      transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                      className="absolute inset-0 bg-white dark:bg-slate-700 rounded-md shadow-xs"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="relative z-10">{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleSavePng}
+            aria-label="Save racing bar chart as PNG"
+            className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
+              savedNotice
+                ? 'bg-emerald-600 border-emerald-600 text-white'
+                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-500'
+            }`}
+          >
+            {savedNotice ? (
+              <>
+                <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Saved</span>
+              </>
+            ) : (
+              <>
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Save PNG</span>
+              </>
+            )}
+          </button>
         </div>
       </div>
 

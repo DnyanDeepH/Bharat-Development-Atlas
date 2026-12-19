@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { ChevronDown, ChevronUp, Pause, Play, RotateCcw } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Download, Pause, Play, RotateCcw } from 'lucide-react';
 import {
   GLOBAL_PEER_BENCHMARKS,
   type GlobalPeerRecord,
 } from '../data/citizenModulesData';
+import { downloadDataUrl } from '../utils/downloadSnapshot';
 
 export type GlobeMetricKey =
   | 'realGdpGrowthPct'
@@ -339,6 +340,7 @@ export default function GlobalPeersGlobe3D({
   const [controlsOpen, setControlsOpen] = useState(true);
   const [autoRotate, setAutoRotate] = useState(true);
   const [webglError, setWebglError] = useState(false);
+  const [savedNotice, setSavedNotice] = useState(false);
   const [hoverInfo, setHoverInfo] = useState<{
     id: string;
     x: number;
@@ -353,6 +355,7 @@ export default function GlobalPeersGlobe3D({
   const onSelectRef = useRef(onSelectEconomy);
   const focusTargetRef = useRef<string | null>(null);
   const resetSignalRef = useRef(false);
+  const captureFnRef = useRef<(() => string | null) | null>(null);
 
   metricRef.current = metric;
   selectedIdRef.current = selectedId;
@@ -377,6 +380,14 @@ export default function GlobalPeersGlobe3D({
   const handleResetView = () => {
     resetSignalRef.current = true;
     focusTargetRef.current = null;
+  };
+
+  const handleSavePng = () => {
+    const dataUrl = captureFnRef.current?.();
+    if (!dataUrl) return;
+    downloadDataUrl(dataUrl, `bharat-global-peers-globe-${metric}.png`);
+    setSavedNotice(true);
+    window.setTimeout(() => setSavedNotice(false), 1800);
   };
 
   useEffect(() => {
@@ -910,9 +921,15 @@ export default function GlobalPeersGlobe3D({
       afterDraw(tick);
     };
 
+    captureFnRef.current = () => {
+      renderer.render(scene, camera);
+      return renderer.domElement.toDataURL('image/png');
+    };
+
     rafId = window.requestAnimationFrame(tick);
 
     return () => {
+      captureFnRef.current = null;
       disposed = true;
       window.cancelAnimationFrame(rafId);
       window.clearTimeout(timeoutId);
@@ -1121,6 +1138,30 @@ export default function GlobalPeersGlobe3D({
                 >
                   <RotateCcw className="w-3 h-3" aria-hidden="true" />
                   <span>Reset</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSavePng}
+                  aria-label="Save 3D globe snapshot as PNG"
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded-md border transition-colors cursor-pointer ${
+                    savedNotice
+                      ? 'bg-emerald-600 border-emerald-600 text-white'
+                      : isDark
+                        ? 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
+                        : 'bg-slate-50 border-slate-300 text-slate-800 hover:bg-slate-100'
+                  }`}
+                >
+                  {savedNotice ? (
+                    <>
+                      <Check className="w-3 h-3" aria-hidden="true" />
+                      <span>Saved</span>
+                    </>
+                  ) : (
+                    <>
+                      <Download className="w-3 h-3" aria-hidden="true" />
+                      <span>Save PNG</span>
+                    </>
+                  )}
                 </button>
               </div>
             </div>

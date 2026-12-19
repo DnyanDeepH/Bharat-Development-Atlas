@@ -371,3 +371,227 @@ export function createSatSolarTexture(): THREE.CanvasTexture {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+
+// --- MEGA PROJECT 3D CORRIDORS (accurate city waypoints projected via Web Mercator) ---
+export interface CorridorWaypoint3D {
+  name: string;
+  lat: number;
+  lon: number;
+  x: number;
+  z: number;
+}
+
+export interface CorridorRoute3D {
+  id: string;
+  shortName: string;
+  name: string;
+  category: 'High-Speed Rail' | 'Expressway' | 'Freight Corridor' | 'Mountain Rail';
+  lengthSpec: string;
+  completionPct: number;
+  status: string;
+  outlay: string;
+  color: string;
+  elevation: number;
+  waypoints: CorridorWaypoint3D[];
+}
+
+function makeWaypoints(pts: Array<[string, number, number]>): CorridorWaypoint3D[] {
+  return pts.map(([name, lat, lon]) => {
+    const [x, z] = latLonToWorldXZ(lat, lon);
+    return { name, lat, lon, x, z };
+  });
+}
+
+export const CORRIDOR_ROUTES_3D: CorridorRoute3D[] = [
+  {
+    id: 'mumbai-ahmedabad-hsr',
+    shortName: 'Bullet Train',
+    name: 'Mumbai–Ahmedabad High-Speed Rail (MAHSR)',
+    category: 'High-Speed Rail',
+    lengthSpec: '508 km · 320 km/h',
+    completionPct: 58,
+    status: 'Under Construction',
+    outlay: '₹1,08,000 Cr',
+    color: '#EC4899',
+    elevation: 1.56,
+    waypoints: makeWaypoints([
+      ['Mumbai BKC', 19.065, 72.868],
+      ['Thane', 19.218, 72.978],
+      ['Vapi', 20.372, 72.905],
+      ['Surat', 21.17, 72.831],
+      ['Vadodara', 22.307, 73.181],
+      ['Ahmedabad', 23.022, 72.571],
+    ]),
+  },
+  {
+    id: 'delhi-mumbai-expressway',
+    shortName: 'Delhi–Mumbai Exp.',
+    name: 'Delhi–Mumbai 8-Lane Greenfield Expressway',
+    category: 'Expressway',
+    lengthSpec: '1,386 km · 8-lane',
+    completionPct: 84,
+    status: 'Partially Operational',
+    outlay: '₹1,00,000 Cr',
+    color: '#F59E0B',
+    elevation: 1.48,
+    waypoints: makeWaypoints([
+      ['Delhi / Sohna', 28.25, 77.06],
+      ['Dausa', 26.89, 76.33],
+      ['Kota', 25.21, 75.86],
+      ['Ratlam', 23.33, 75.04],
+      ['Vadodara', 22.31, 73.18],
+      ['Bharuch', 21.71, 72.99],
+      ['Surat', 21.17, 72.83],
+      ['Virar / Mumbai', 19.45, 72.81],
+    ]),
+  },
+  {
+    id: 'samruddhi-mahamarg',
+    shortName: 'Samruddhi',
+    name: 'Samruddhi Mahamarg (Nagpur–Mumbai)',
+    category: 'Expressway',
+    lengthSpec: '701 km · 6-lane',
+    completionPct: 100,
+    status: 'Operational',
+    outlay: '₹55,335 Cr',
+    color: '#10B981',
+    elevation: 1.45,
+    waypoints: makeWaypoints([
+      ['Nagpur', 21.145, 79.088],
+      ['Amravati', 20.932, 77.752],
+      ['Jalna', 19.834, 75.881],
+      ['Chh. Sambhajinagar', 19.876, 75.343],
+      ['Nashik / Igatpuri', 19.696, 73.562],
+      ['Thane / Mumbai', 19.29, 73.11],
+    ]),
+  },
+  {
+    id: 'ganga-expressway',
+    shortName: 'Ganga Exp.',
+    name: 'Ganga Expressway (Meerut–Prayagraj)',
+    category: 'Expressway',
+    lengthSpec: '594 km · 6-lane',
+    completionPct: 86,
+    status: 'Under Construction',
+    outlay: '₹36,230 Cr',
+    color: '#38BDF8',
+    elevation: 1.42,
+    waypoints: makeWaypoints([
+      ['Meerut', 28.984, 77.706],
+      ['Budaun', 28.036, 79.126],
+      ['Shahjahanpur', 27.879, 79.911],
+      ['Hardoi', 27.394, 80.131],
+      ['Unnao', 26.539, 80.487],
+      ['Prayagraj', 25.435, 81.846],
+    ]),
+  },
+  {
+    id: 'edfc',
+    shortName: 'Eastern DFC',
+    name: 'Eastern Dedicated Freight Corridor (EDFC)',
+    category: 'Freight Corridor',
+    lengthSpec: '1,337 km · Heavy Freight',
+    completionPct: 96,
+    status: 'Operational',
+    outlay: '₹62,000 Cr',
+    color: '#A78BFA',
+    elevation: 1.38,
+    waypoints: makeWaypoints([
+      ['Ludhiana', 30.9, 75.85],
+      ['Khurja', 28.25, 77.85],
+      ['Kanpur', 26.449, 80.331],
+      ['Prayagraj', 25.435, 81.846],
+      ['Pt. DDU Jn.', 25.28, 83.12],
+      ['Sonnagar', 24.8, 84.19],
+      ['Dankuni', 22.675, 88.293],
+    ]),
+  },
+  {
+    id: 'wdfc',
+    shortName: 'Western DFC',
+    name: 'Western Dedicated Freight Corridor (WDFC)',
+    category: 'Freight Corridor',
+    lengthSpec: '1,506 km · Double-Stack',
+    completionPct: 93,
+    status: 'Partially Operational',
+    outlay: '₹62,000 Cr',
+    color: '#FB923C',
+    elevation: 1.36,
+    waypoints: makeWaypoints([
+      ['Dadri (NCR)', 28.55, 77.55],
+      ['Rewari', 28.19, 76.62],
+      ['Ajmer', 26.45, 74.64],
+      ['Palanpur', 24.17, 72.43],
+      ['Mehsana', 23.59, 72.37],
+      ['Vadodara', 22.31, 73.18],
+      ['JNPA Mumbai', 18.95, 72.95],
+    ]),
+  },
+  {
+    id: 'usbrl-chenab',
+    shortName: 'USBRL / Chenab',
+    name: 'USBRL Kashmir Rail Link & Chenab Bridge',
+    category: 'Mountain Rail',
+    lengthSpec: '272 km · World’s Highest Arch',
+    completionPct: 100,
+    status: 'Operational',
+    outlay: '₹41,000 Cr',
+    color: '#2DD4BF',
+    elevation: 1.44,
+    waypoints: makeWaypoints([
+      ['Jammu', 32.726, 74.857],
+      ['Katra', 32.991, 74.931],
+      ['Chenab Bridge', 33.151, 74.883],
+      ['Banihal', 33.435, 75.197],
+      ['Srinagar', 34.083, 74.797],
+      ['Baramulla', 34.209, 74.343],
+    ]),
+  },
+];
+
+// Explicit 36-state/UT constitutional Parliament seat counts matching PARLIAMENT_SEATS (543 LS, 233 elected RS)
+export interface SeatCountEntry {
+  lokSabha: number;
+  rajyaSabha: number;
+  total: number;
+}
+
+export const PARLIAMENT_SEATS_BY_ID: Record<string, SeatCountEntry> = {
+  'uttar-pradesh': { lokSabha: 80, rajyaSabha: 31, total: 111 },
+  maharashtra: { lokSabha: 48, rajyaSabha: 19, total: 67 },
+  'west-bengal': { lokSabha: 42, rajyaSabha: 16, total: 58 },
+  bihar: { lokSabha: 40, rajyaSabha: 16, total: 56 },
+  'tamil-nadu': { lokSabha: 39, rajyaSabha: 18, total: 57 },
+  'madhya-pradesh': { lokSabha: 29, rajyaSabha: 11, total: 40 },
+  karnataka: { lokSabha: 28, rajyaSabha: 12, total: 40 },
+  gujarat: { lokSabha: 26, rajyaSabha: 11, total: 37 },
+  'andhra-pradesh': { lokSabha: 25, rajyaSabha: 11, total: 36 },
+  rajasthan: { lokSabha: 25, rajyaSabha: 10, total: 35 },
+  odisha: { lokSabha: 21, rajyaSabha: 10, total: 31 },
+  kerala: { lokSabha: 20, rajyaSabha: 9, total: 29 },
+  telangana: { lokSabha: 17, rajyaSabha: 7, total: 24 },
+  assam: { lokSabha: 14, rajyaSabha: 7, total: 21 },
+  jharkhand: { lokSabha: 14, rajyaSabha: 6, total: 20 },
+  punjab: { lokSabha: 13, rajyaSabha: 7, total: 20 },
+  chhattisgarh: { lokSabha: 11, rajyaSabha: 5, total: 16 },
+  haryana: { lokSabha: 10, rajyaSabha: 5, total: 15 },
+  delhi: { lokSabha: 7, rajyaSabha: 3, total: 10 },
+  'jammu-kashmir': { lokSabha: 5, rajyaSabha: 4, total: 9 },
+  uttarakhand: { lokSabha: 5, rajyaSabha: 3, total: 8 },
+  'himachal-pradesh': { lokSabha: 4, rajyaSabha: 3, total: 7 },
+  'arunachal-pradesh': { lokSabha: 2, rajyaSabha: 1, total: 3 },
+  goa: { lokSabha: 2, rajyaSabha: 1, total: 3 },
+  manipur: { lokSabha: 2, rajyaSabha: 1, total: 3 },
+  meghalaya: { lokSabha: 2, rajyaSabha: 1, total: 3 },
+  tripura: { lokSabha: 2, rajyaSabha: 1, total: 3 },
+  'dnh-dd': { lokSabha: 2, rajyaSabha: 0, total: 2 },
+  mizoram: { lokSabha: 1, rajyaSabha: 1, total: 2 },
+  nagaland: { lokSabha: 1, rajyaSabha: 1, total: 2 },
+  puducherry: { lokSabha: 1, rajyaSabha: 1, total: 2 },
+  sikkim: { lokSabha: 1, rajyaSabha: 1, total: 2 },
+  'andaman-nicobar': { lokSabha: 1, rajyaSabha: 0, total: 1 },
+  chandigarh: { lokSabha: 1, rajyaSabha: 0, total: 1 },
+  ladakh: { lokSabha: 1, rajyaSabha: 0, total: 1 },
+  lakshadweep: { lokSabha: 1, rajyaSabha: 0, total: 1 },
+};
+

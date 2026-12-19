@@ -2,13 +2,16 @@ import {
   Component,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ErrorInfo,
   type ReactNode,
 } from 'react';
 import {
-  ChevronDown,
-  ChevronUp,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Download,
   Grid3X3,
   Layers,
   Orbit,
@@ -16,26 +19,33 @@ import {
   Play,
   Radio,
   RotateCcw,
+  Route,
   Satellite,
   Tag,
   X,
 } from 'lucide-react';
 import { STATE_PROFILES, type StateProfile } from '../data/extendedModulesData';
 import { BHARAT_MAP_SHAPES } from '../data/indiaMapGeo';
+import { CORRIDOR_ROUTES_3D, PARLIAMENT_SEATS_BY_ID } from '../utils/bharatGeo3D';
+import { downloadDataUrl } from '../utils/downloadSnapshot';
 import { useTheme } from '../context/ThemeContext';
-import Bharat3DMapScene, { type SceneViewMode } from './Bharat3DMapScene';
-import type { MapMetricKey } from './IndiaChoroplethMap';
+import Bharat3DMapScene, {
+  type Atlas3DMetricKey,
+  type SceneViewMode,
+} from './Bharat3DMapScene';
 
 export interface Bharat3DMapModalProps {
   initialViewMode?: SceneViewMode;
-  initialMetric?: MapMetricKey;
+  initialMetric?: Atlas3DMetricKey;
+  initialShowCorridors?: boolean;
   initialStateId?: string;
   onSelectState?: (stateId: string) => void;
   onClose: () => void;
 }
 
-const METRICS: Array<{ key: MapMetricKey; label: string; short: string }> = [
+const METRICS: Array<{ key: Atlas3DMetricKey; label: string; short: string }> = [
   { key: 'perCapita', label: 'Per-Capita NSDP', short: 'NSDP' },
+  { key: 'parliament', label: 'Lok Sabha Seats', short: 'Parliament' },
   { key: 'tapWater', label: 'Rural Tap Water %', short: 'Tap Water' },
   { key: 'renewable', label: 'Renewable Capacity', short: 'Renewables' },
   { key: 'highways', label: 'National Highways', short: 'Highways' },
@@ -57,7 +67,12 @@ function detectSoftwareWebGL(): boolean {
   }
 }
 
-function formatMetric(state: StateProfile, metric: MapMetricKey): string {
+function formatMetric(state: StateProfile, metric: Atlas3DMetricKey): string {
+  if (metric === 'parliament') {
+    const seats = PARLIAMENT_SEATS_BY_ID[state.id];
+    if (!seats) return '—';
+    return `${seats.lokSabha} LS · ${seats.rajyaSabha} RS`;
+  }
   switch (metric) {
     case 'perCapita':
       return state.perCapitaDisplay;
@@ -108,20 +123,30 @@ class SceneErrorBoundary extends Component<
 export default function Bharat3DMapModal({
   initialViewMode = 'atlas',
   initialMetric = 'perCapita',
+  initialShowCorridors,
   initialStateId = 'maharashtra',
   onSelectState,
   onClose,
 }: Bharat3DMapModalProps) {
   const { isDark } = useTheme();
   const isSoftwareGl = useMemo(() => detectSoftwareWebGL(), []);
+  const captureRef = useRef<(() => string | null) | null>(null);
 
   const [viewMode, setViewMode] = useState<SceneViewMode>(initialViewMode);
-  const [metric, setMetric] = useState<MapMetricKey>(initialMetric);
+  const [metric, setMetric] = useState<Atlas3DMetricKey>(initialMetric);
   const [selectedStateId, setSelectedStateId] = useState<string>(initialStateId);
   const [hoveredStateId, setHoveredStateId] = useState<string | null>(null);
   const [controlsOpen, setControlsOpen] = useState<boolean>(true);
   const [showSatellites, setShowSatellites] = useState<boolean>(true);
   const [showIsroLinks, setShowIsroLinks] = useState<boolean>(true);
+  const [showCorridors, setShowCorridors] = useState<boolean>(
+    initialShowCorridors ?? initialViewMode === 'atlas'
+  );
+  const [selectedCorridorId, setSelectedCorridorId] = useState<string | null>(null);
+  const [corridorFocusRequest, setCorridorFocusRequest] = useState<{
+    id: string;
+    nonce: number;
+  } | null>(null);
   const [showLabels, setShowLabels] = useState<boolean>(false);
   const [showGraticule, setShowGraticule] = useState<boolean>(true);
   const [autoOrbit, setAutoOrbit] = useState<boolean>(() => {
@@ -130,10 +155,18 @@ export default function Bharat3DMapModal({
   });
   const [resetCounter, setResetCounter] = useState<number>(0);
   const [focusRequest, setFocusRequest] = useState<{ id: string; nonce: number } | null>(null);
+  const [savedNotice, setSavedNotice] = useState(false);
 
   const selectedProfile = useMemo(
     () => STATE_PROFILES.find((s) => s.id === selectedStateId) ?? STATE_PROFILES[0],
     [selectedStateId]
+  );
+
+  const selectedSeats = PARLIAMENT_SEATS_BY_ID[selectedProfile.id];
+
+  const selectedCorridor = useMemo(
+    () => (selectedCorridorId ? CORRIDOR_ROUTES_3D.find((c) => c.id === selectedCorridorId) ?? null : null),
+    [selectedCorridorId]
   );
 
   const hoveredShape = useMemo(
@@ -170,6 +203,24 @@ export default function Bharat3DMapModal({
     if (focus) {
       setFocusRequest({ id, nonce: Date.now() });
     }
+  };
+
+  const handleSelectCorridor = (id: string | null, focus = false) => {
+    setSelectedCorridorId(id);
+    if (id && focus) {
+      setCorridorFocusRequest({ id, nonce: Date.now() });
+    }
+  };
+
+  const handleSavePng = () => {
+    const dataUrl = captureRef.current?.();
+    if (!dataUrl) return;
+    downloadDataUrl(
+      dataUrl,
+      `bharat-3d-${viewMode}-${metric}${selectedCorridorId ? `-${selectedCorridorId}` : ''}.png`
+    );
+    setSavedNotice(true);
+    window.setTimeout(() => setSavedNotice(false), 1800);
   };
 
   return (
@@ -216,19 +267,46 @@ export default function Bharat3DMapModal({
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close 3D Bharat map modal"
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer shrink-0 ${
-            isDark
-              ? 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
-              : 'bg-slate-100 border-slate-300 text-slate-800 hover:bg-slate-200'
-          }`}
-        >
-          <X className="w-4 h-4" aria-hidden="true" />
-          <span className="hidden sm:inline">Close</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleSavePng}
+            aria-label="Save 3D atlas snapshot as PNG"
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+              savedNotice
+                ? 'bg-emerald-600 border-emerald-600 text-white'
+                : isDark
+                  ? 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
+                  : 'bg-slate-50 border-slate-300 text-slate-800 hover:bg-slate-100'
+            }`}
+          >
+            {savedNotice ? (
+              <>
+                <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Saved</span>
+              </>
+            ) : (
+              <>
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Save PNG</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close 3D Bharat map modal"
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+              isDark
+                ? 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
+                : 'bg-slate-100 border-slate-300 text-slate-800 hover:bg-slate-200'
+            }`}
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Close</span>
+          </button>
+        </div>
       </div>
 
       {/* Main 100% Unobstructed R3F 3D Viewport */}
@@ -243,19 +321,24 @@ export default function Bharat3DMapModal({
             onHoverState={setHoveredStateId}
             showSatellites={showSatellites}
             showIsroLinks={showIsroLinks}
+            showCorridors={showCorridors}
+            selectedCorridorId={selectedCorridorId}
+            onSelectCorridor={(id) => handleSelectCorridor(id, false)}
             showLabels={showLabels}
             showGraticule={showGraticule}
             autoOrbit={autoOrbit}
             resetCounter={resetCounter}
             focusRequest={focusRequest}
+            corridorFocusRequest={corridorFocusRequest}
+            captureRef={captureRef}
             isDark={isDark}
             isSoftwareGl={isSoftwareGl}
           />
         </SceneErrorBoundary>
 
-        {/* Minimal Top-Left Navigation Hint (opaque surface, zero backdrop-blur) */}
+        {/* Minimal Top-Right Navigation Hint (opaque surface, zero backdrop-blur) */}
         <div
-          className={`pointer-events-none hidden sm:block absolute top-3 left-3.5 z-10 rounded-lg border px-3 py-1.5 text-[11px] ${
+          className={`pointer-events-none hidden md:block absolute top-3 right-3.5 z-10 rounded-lg border px-3 py-1.5 text-[11px] ${
             isDark
               ? 'bg-[#0B1120]/94 border-slate-700/90 text-slate-300'
               : 'bg-white/95 border-slate-300/90 text-slate-700'
@@ -264,45 +347,25 @@ export default function Bharat3DMapModal({
           Drag to orbit · Scroll to zoom · Click any state/UT · Press <kbd className="font-mono font-semibold">H</kbd> to toggle controls
         </div>
 
-        {/* Collapsible Bottom Control Dock (solid/semi-opaque, NO backdrop-blur) */}
-        <div className="absolute bottom-3 left-3 right-3 z-20 flex flex-col items-center gap-1.5 pointer-events-none">
-          <button
-            type="button"
-            onClick={() => setControlsOpen((o) => !o)}
-            className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
-              isDark
-                ? 'bg-[#0B1120]/95 border-slate-700 text-slate-200 hover:bg-slate-800'
-                : 'bg-white/95 border-slate-300 text-slate-800 hover:bg-slate-100'
-            }`}
-          >
-            {controlsOpen ? (
-              <>
-                <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Hide Controls</span>
-              </>
-            ) : (
-              <>
-                <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Show Controls</span>
-              </>
-            )}
-          </button>
-
+        {/* Collapsible Vertical Left Control Dock (solid/semi-opaque, NO backdrop-blur) */}
+        <div className="absolute top-3 left-3 bottom-3 z-20 flex items-start gap-2 pointer-events-none">
           {controlsOpen && (
             <div
-              className={`pointer-events-auto w-full max-w-5xl rounded-xl border p-3 sm:p-3.5 shadow-xl ${
+              className={`pointer-events-auto w-[256px] sm:w-[272px] max-h-full overflow-y-auto rounded-xl border p-3 shadow-xl flex flex-col gap-3 ${
                 isDark
                   ? 'bg-[#0B1120]/95 border-slate-700/90 text-slate-100'
                   : 'bg-white/95 border-slate-300/90 text-slate-900'
               }`}
             >
-              {/* Row 1: View Mode + Extrusion Metric + Utility Toggles */}
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
-                {/* View Mode Switcher */}
+              {/* Section 1: View Mode Switcher */}
+              <div>
+                <div className={`text-[10px] font-semibold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  View Mode
+                </div>
                 <div
                   role="tablist"
                   aria-label="3D view mode"
-                  className={`inline-flex items-center gap-1 p-0.5 rounded-lg border ${
+                  className={`grid grid-cols-2 gap-1 p-0.5 rounded-lg border ${
                     isDark ? 'bg-slate-900 border-slate-700' : 'bg-slate-100 border-slate-200'
                   }`}
                 >
@@ -311,7 +374,7 @@ export default function Bharat3DMapModal({
                     role="tab"
                     aria-selected={viewMode === 'atlas'}
                     onClick={() => setViewMode('atlas')}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
+                    className={`inline-flex items-center justify-center gap-1.5 px-2 py-1.5 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
                       viewMode === 'atlas'
                         ? 'bg-[#1E3A8A] text-white'
                         : isDark
@@ -331,7 +394,7 @@ export default function Bharat3DMapModal({
                       setShowSatellites(true);
                       setShowIsroLinks(true);
                     }}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
+                    className={`inline-flex items-center justify-center gap-1.5 px-2 py-1.5 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
                       viewMode === 'orbital'
                         ? 'bg-amber-500 text-slate-950'
                         : isDark
@@ -340,12 +403,17 @@ export default function Bharat3DMapModal({
                     }`}
                   >
                     <Orbit className="w-3 h-3" aria-hidden="true" />
-                    <span>Orbital View</span>
+                    <span>Orbital</span>
                   </button>
                 </div>
+              </div>
 
-                {/* Metric Extrusion Pills */}
-                <div className="flex flex-wrap items-center gap-1">
+              {/* Section 2: Extrusion Metric Grid */}
+              <div className={`pt-2.5 border-t ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+                <div className={`text-[10px] font-semibold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  Extrusion Metric
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
                   {METRICS.map((m) => {
                     const active = metric === m.key;
                     return (
@@ -353,7 +421,7 @@ export default function Bharat3DMapModal({
                         key={m.key}
                         type="button"
                         onClick={() => setMetric(m.key)}
-                        className={`px-2 py-1 text-[11px] font-medium rounded-md border transition-colors cursor-pointer ${
+                        className={`px-2 py-1.5 text-[11px] font-medium rounded-md border text-left truncate transition-colors cursor-pointer ${
                           active
                             ? isDark
                               ? 'bg-blue-600 border-blue-500 text-white font-semibold'
@@ -368,14 +436,39 @@ export default function Bharat3DMapModal({
                     );
                   })}
                 </div>
+              </div>
 
-                {/* Layer & Camera Toggles */}
-                <div className="flex flex-wrap items-center gap-1">
+              {/* Section 3: Layers & Camera Controls */}
+              <div className={`pt-2.5 border-t ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+                <div className={`text-[10px] font-semibold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  Layers &amp; Camera
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowCorridors((v) => {
+                        if (v) setSelectedCorridorId(null);
+                        return !v;
+                      });
+                    }}
+                    title="Toggle Expressways, Bullet Train & DFC 3D corridors"
+                    className={`inline-flex items-center gap-1.5 px-2 py-1.5 text-[11px] font-medium rounded-md border cursor-pointer ${
+                      showCorridors
+                        ? 'border-pink-500 bg-pink-500/15 text-pink-600 dark:text-pink-300'
+                        : isDark
+                          ? 'border-slate-700 text-slate-400'
+                          : 'border-slate-200 text-slate-500'
+                    }`}
+                  >
+                    <Route className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <span>Corridors</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => setShowSatellites((v) => !v)}
                     title="Toggle ISRO satellites"
-                    className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-2 py-1.5 text-[11px] font-medium rounded-md border cursor-pointer ${
                       showSatellites
                         ? 'border-amber-500 bg-amber-500/15 text-amber-600 dark:text-amber-300'
                         : isDark
@@ -383,14 +476,14 @@ export default function Bharat3DMapModal({
                           : 'border-slate-200 text-slate-500'
                     }`}
                   >
-                    <Satellite className="w-3 h-3" aria-hidden="true" />
+                    <Satellite className="w-3 h-3 shrink-0" aria-hidden="true" />
                     <span>Sats</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowIsroLinks((v) => !v)}
                     title="Toggle ISRO ground stations & downlink telemetry"
-                    className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-2 py-1.5 text-[11px] font-medium rounded-md border cursor-pointer ${
                       showIsroLinks
                         ? 'border-sky-500 bg-sky-500/15 text-sky-600 dark:text-sky-300'
                         : isDark
@@ -398,14 +491,14 @@ export default function Bharat3DMapModal({
                           : 'border-slate-200 text-slate-500'
                     }`}
                   >
-                    <Radio className="w-3 h-3" aria-hidden="true" />
+                    <Radio className="w-3 h-3 shrink-0" aria-hidden="true" />
                     <span>ISRO</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowLabels((v) => !v)}
                     title="Toggle state code badges"
-                    className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-2 py-1.5 text-[11px] font-medium rounded-md border cursor-pointer ${
                       showLabels
                         ? 'border-blue-500 bg-blue-500/15 text-blue-600 dark:text-blue-300'
                         : isDark
@@ -413,14 +506,14 @@ export default function Bharat3DMapModal({
                           : 'border-slate-200 text-slate-500'
                     }`}
                   >
-                    <Tag className="w-3 h-3" aria-hidden="true" />
+                    <Tag className="w-3 h-3 shrink-0" aria-hidden="true" />
                     <span>Codes</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowGraticule((v) => !v)}
                     title="Toggle lat/lon graticule & Tropic of Cancer"
-                    className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-2 py-1.5 text-[11px] font-medium rounded-md border cursor-pointer ${
                       showGraticule
                         ? 'border-indigo-500 bg-indigo-500/15 text-indigo-600 dark:text-indigo-300'
                         : isDark
@@ -428,81 +521,180 @@ export default function Bharat3DMapModal({
                           : 'border-slate-200 text-slate-500'
                     }`}
                   >
-                    <Grid3X3 className="w-3 h-3" aria-hidden="true" />
+                    <Grid3X3 className="w-3 h-3 shrink-0" aria-hidden="true" />
                     <span>Grid</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setAutoOrbit((v) => !v)}
-                    className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-2 py-1.5 text-[11px] font-medium rounded-md border cursor-pointer ${
                       isDark
                         ? 'border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800'
                         : 'border-slate-300 bg-slate-50 text-slate-800 hover:bg-slate-100'
                     }`}
                   >
                     {autoOrbit ? (
-                      <Pause className="w-3 h-3" aria-hidden="true" />
+                      <Pause className="w-3 h-3 shrink-0" aria-hidden="true" />
                     ) : (
-                      <Play className="w-3 h-3" aria-hidden="true" />
+                      <Play className="w-3 h-3 shrink-0" aria-hidden="true" />
                     )}
                     <span>{autoOrbit ? 'Pause' : 'Orbit'}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setResetCounter((c) => c + 1)}
-                    className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border cursor-pointer ${
+                    className={`col-span-2 inline-flex items-center justify-center gap-1.5 px-2 py-1.5 text-[11px] font-medium rounded-md border cursor-pointer ${
                       isDark
                         ? 'border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800'
                         : 'border-slate-300 bg-slate-50 text-slate-800 hover:bg-slate-100'
                     }`}
                   >
-                    <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                    <span>Reset</span>
+                    <RotateCcw className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <span>Reset View</span>
                   </button>
                 </div>
               </div>
 
-              {/* Row 2: Selected State / UT Quick Focus & Live Metrics */}
-              <div
-                className={`mt-2.5 pt-2.5 border-t flex flex-col md:flex-row md:items-center justify-between gap-2 text-xs ${
-                  isDark ? 'border-slate-800' : 'border-slate-200'
-                }`}
-              >
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <label htmlFor="bharat-3d-state-jump" className="sr-only">
-                    Jump to state or union territory
-                  </label>
-                  <select
-                    id="bharat-3d-state-jump"
-                    value={selectedProfile.id}
-                    onChange={(e) => handleSelectState(e.target.value, true)}
-                    className={`px-2.5 py-1 text-xs font-semibold rounded-md border cursor-pointer ${
-                      isDark
-                        ? 'bg-slate-900 border-slate-700 text-slate-100'
-                        : 'bg-white border-slate-300 text-slate-900'
-                    }`}
-                  >
-                    {STATE_PROFILES.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} ({s.region})
-                      </option>
-                    ))}
-                  </select>
+              {/* Section 4: Mega Project 3D Corridor Vertical List */}
+              {showCorridors && (
+                <div className={`pt-2.5 border-t ${isDark ? 'border-slate-800/90' : 'border-slate-200/90'}`}>
+                  <div className={`text-[10px] font-semibold uppercase tracking-wider mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                    Mega Project Corridors
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    {CORRIDOR_ROUTES_3D.map((route) => {
+                      const active = selectedCorridorId === route.id;
+                      return (
+                        <button
+                          key={route.id}
+                          type="button"
+                          onClick={() =>
+                            handleSelectCorridor(active ? null : route.id, !active)
+                          }
+                          className={`inline-flex items-center justify-between gap-2 px-2 py-1.5 rounded-md border text-[11px] font-medium text-left transition-colors cursor-pointer ${
+                            active
+                              ? isDark
+                                ? 'bg-slate-800 border-slate-500 text-white font-semibold'
+                                : 'bg-slate-900 border-slate-900 text-white font-semibold'
+                              : isDark
+                                ? 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-600'
+                                : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-400'
+                          }`}
+                        >
+                          <span className="inline-flex items-center gap-1.5 min-w-0">
+                            <span
+                              className="w-2 h-2 rounded-full shrink-0"
+                              style={{ backgroundColor: route.color }}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{route.shortName}</span>
+                          </span>
+                          <span className={`text-[10px] font-mono tabular-nums shrink-0 ${active ? 'text-slate-300' : isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            {route.completionPct}%
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {selectedCorridor && (
+                    <div
+                      className={`mt-2 rounded-lg border p-2 text-[11px] leading-snug ${
+                        isDark
+                          ? 'bg-slate-900/90 border-slate-700/80 text-slate-300'
+                          : 'bg-slate-50 border-slate-200 text-slate-700'
+                      }`}
+                    >
+                      <div className="font-semibold" style={{ color: selectedCorridor.color }}>
+                        {selectedCorridor.name}
+                      </div>
+                      <div className="mt-1 font-mono text-[10px] tabular-nums">
+                        {selectedCorridor.lengthSpec} · {selectedCorridor.outlay}
+                      </div>
+                      <div className={`mt-0.5 text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                        {selectedCorridor.status} · {selectedCorridor.completionPct}% complete
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
+              {/* Section 5: Selected State / UT Quick Focus, Parliament Seats & Live Metrics */}
+              <div className={`pt-2.5 border-t flex flex-col gap-2 text-xs ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+                <div className={`text-[10px] font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  Selected State / UT
+                </div>
+                <label htmlFor="bharat-3d-state-jump" className="sr-only">
+                  Jump to state or union territory
+                </label>
+                <select
+                  id="bharat-3d-state-jump"
+                  value={selectedProfile.id}
+                  onChange={(e) => handleSelectState(e.target.value, true)}
+                  className={`w-full px-2.5 py-1.5 text-xs font-semibold rounded-md border cursor-pointer ${
+                    isDark
+                      ? 'bg-slate-900 border-slate-700 text-slate-100'
+                      : 'bg-white border-slate-300 text-slate-900'
+                  }`}
+                >
+                  {STATE_PROFILES.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.region})
+                    </option>
+                  ))}
+                </select>
+
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <span className="font-mono font-semibold text-amber-600 dark:text-amber-400 tabular-nums">
                     {formatMetric(selectedProfile, metric)}
                   </span>
-                  <span className={`hidden sm:inline text-[11px] font-mono tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                    {selectedProfile.tapWaterDisplay} · {selectedProfile.renewableGw} GW RE · {selectedProfile.highwaysKm.toLocaleString('en-IN')} km NH · {selectedProfile.literacyPct}% lit.
-                  </span>
+
+                  {selectedSeats && (
+                    <span
+                      className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-mono font-semibold tabular-nums ${
+                        metric === 'parliament'
+                          ? 'border-violet-500 bg-violet-500/15 text-violet-700 dark:text-violet-300'
+                          : isDark
+                            ? 'border-slate-700 bg-slate-900 text-slate-300'
+                            : 'border-slate-200 bg-slate-50 text-slate-700'
+                      }`}
+                    >
+                      {selectedSeats.lokSabha} LS · {selectedSeats.rajyaSabha} RS
+                    </span>
+                  )}
                 </div>
 
-                <div className={`text-[11px] truncate max-w-md ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                <div className={`text-[10px] font-mono tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                  {selectedProfile.tapWaterDisplay} · {selectedProfile.renewableGw} GW RE · {selectedProfile.highwaysKm.toLocaleString('en-IN')} km NH
+                </div>
+
+                <div className={`text-[11px] leading-snug ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                   {selectedProfile.keyFocus}
                 </div>
               </div>
             </div>
           )}
+
+          {/* Vertical Collapse / Expand Handle Button */}
+          <button
+            type="button"
+            onClick={() => setControlsOpen((o) => !o)}
+            aria-label={controlsOpen ? 'Hide 3D map controls' : 'Show 3D map controls'}
+            title={controlsOpen ? 'Hide controls (H)' : 'Show controls (H)'}
+            className={`pointer-events-auto inline-flex items-center gap-1 rounded-lg border px-2 py-2 text-[11px] font-medium transition-colors cursor-pointer shadow-md ${
+              isDark
+                ? 'bg-[#0B1120]/95 border-slate-700 text-slate-200 hover:bg-slate-800'
+                : 'bg-white/95 border-slate-300 text-slate-800 hover:bg-slate-100'
+            }`}
+          >
+            {controlsOpen ? (
+              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+            ) : (
+              <>
+                <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                <span className="pr-1">Controls</span>
+              </>
+            )}
+          </button>
         </div>
       </div>
     </div>

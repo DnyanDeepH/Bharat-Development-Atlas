@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, LayoutGrid, Link2 } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import Header from './components/Header';
@@ -7,8 +7,10 @@ import type { WorkspaceView } from './components/WorkspaceBar';
 import WorkspaceSidebar, {
   type SidebarWorkspaceEntry,
 } from './components/WorkspaceSidebar';
-import OverviewHub from './components/OverviewHub';
+import OverviewHub, { type Overview3DLaunchOptions } from './components/OverviewHub';
 import GlobalSearchModal, { type SearchHit } from './components/GlobalSearchModal';
+
+const Bharat3DMapModal = lazy(() => import('./components/Bharat3DMapModal'));
 import PolicyNewsSection from './components/PolicyNewsSection';
 import TimeMachineSection from './components/TimeMachineSection';
 import TimeSeriesExplorer from './components/TimeSeriesExplorer';
@@ -256,6 +258,22 @@ function AtlasContent() {
       return false;
     }
   });
+  const [modal3DConfig, setModal3DConfig] = useState<{
+    mode: 'atlas' | 'orbital';
+    showCorridors?: boolean;
+    metric?: 'perCapita' | 'parliament';
+  } | null>(null);
+
+  const handleOpen3DModal = (
+    mode: 'atlas' | 'orbital',
+    options?: Overview3DLaunchOptions
+  ) => {
+    setModal3DConfig({
+      mode,
+      showCorridors: options?.showCorridors,
+      metric: options?.metric,
+    });
+  };
 
   const handleToggleSidebar = () => {
     setSidebarCollapsed((prev) => {
@@ -605,7 +623,10 @@ function AtlasContent() {
         {activeView === 'overview' ? (
           <>
             <HeroSection onNavigateView={handleNavigateView} />
-            <OverviewHub onNavigateView={handleNavigateView} />
+            <OverviewHub
+              onNavigateView={handleNavigateView}
+              onOpen3DModal={handleOpen3DModal}
+            />
           </>
         ) : (
           <div className="flex min-h-[calc(100vh-84px)]">
@@ -808,6 +829,29 @@ function AtlasContent() {
       <Footer onExportCsv={handleExportCsv} />
 
       <OfflineIndicator />
+
+      {modal3DConfig && (
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              aria-live="polite"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-[#050914] text-slate-200 text-sm font-medium"
+            >
+              Loading 3D Bharat Atlas…
+            </div>
+          }
+        >
+          <Bharat3DMapModal
+            initialViewMode={modal3DConfig.mode}
+            initialMetric={modal3DConfig.metric ?? 'perCapita'}
+            initialShowCorridors={modal3DConfig.showCorridors}
+            initialStateId={focusedStateId ?? 'maharashtra'}
+            onSelectState={(id) => setFocusedStateId(id)}
+            onClose={() => setModal3DConfig(null)}
+          />
+        </Suspense>
+      )}
 
       {exportNotice && (
         <div
