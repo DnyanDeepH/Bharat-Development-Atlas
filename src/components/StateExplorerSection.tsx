@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Bar,
   BarChart,
@@ -17,6 +18,9 @@ import { useLanguage } from '../i18n/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import IndiaChoroplethMap, { type MapMetricKey } from './IndiaChoroplethMap';
 
+const EASE_OUT = [0.16, 1, 0.3, 1] as const;
+const TAB_SPRING = { type: 'spring' as const, stiffness: 440, damping: 34 };
+
 const REGIONS: ('All' | IndianRegion)[] = [
   'All',
   'North',
@@ -30,10 +34,12 @@ const REGIONS: ('All' | IndianRegion)[] = [
 
 interface StateExplorerSectionProps {
   initialStateId?: string;
+  onActiveStateChange?: (stateId: string) => void;
 }
 
 export default function StateExplorerSection({
   initialStateId,
+  onActiveStateChange,
 }: StateExplorerSectionProps) {
   const { t } = useLanguage();
   const { isDark } = useTheme();
@@ -64,9 +70,14 @@ export default function StateExplorerSection({
   const compareState: StateProfile =
     STATE_PROFILES.find((s) => s.id === compareId) ?? STATE_PROFILES[1];
 
+  const handlePrimaryChange = (stateId: string) => {
+    setPrimaryId(stateId);
+    onActiveStateChange?.(stateId);
+  };
+
   const handleMapSelect = (stateId: string) => {
     if (clickTarget === 'primary') {
-      setPrimaryId(stateId);
+      handlePrimaryChange(stateId);
     } else {
       setCompareId(stateId);
     }
@@ -137,7 +148,12 @@ export default function StateExplorerSection({
       id="states-explorer"
       className="py-14 lg:py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
     >
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-slate-200 dark:border-slate-800">
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, ease: EASE_OUT }}
+        className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-slate-200 dark:border-slate-800"
+      >
         <div>
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
             {t.sections.statesKicker}
@@ -150,7 +166,7 @@ export default function StateExplorerSection({
           </p>
         </div>
 
-        {/* Region Filter Tabs */}
+        {/* Region Filter Tabs with sliding layoutId highlight */}
         <div
           role="tablist"
           aria-label="Filter states by region"
@@ -165,21 +181,34 @@ export default function StateExplorerSection({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setRegionFilter(region)}
-                className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA] ${
+                className={`relative px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA] ${
                   isActive
-                    ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-slate-50 shadow-xs'
+                    ? 'text-slate-950 dark:text-slate-50'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                 }`}
               >
-                {region}
+                {isActive && (
+                  <motion.span
+                    layoutId="states-region-active"
+                    transition={TAB_SPRING}
+                    className="absolute inset-0 bg-white dark:bg-slate-700 rounded-md shadow-xs"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10">{region}</span>
               </button>
             );
           })}
         </div>
-      </div>
+      </motion.div>
 
       {/* Shared Map & Chart Metric Selector Bar */}
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.28, delay: 0.05, ease: EASE_OUT }}
+        className="mt-6 flex flex-wrap items-center justify-between gap-4"
+      >
         <div
           role="tablist"
           aria-label="Choose official state shading metric"
@@ -194,13 +223,21 @@ export default function StateExplorerSection({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setChartMetric(key)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                className={`relative px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                   isActive
-                    ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-slate-50 shadow-xs'
+                    ? 'text-slate-950 dark:text-slate-50'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                 }`}
               >
-                {metricMeta[key].label}
+                {isActive && (
+                  <motion.span
+                    layoutId="states-metric-active"
+                    transition={TAB_SPRING}
+                    className="absolute inset-0 bg-white dark:bg-slate-700 rounded-md shadow-xs"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10">{metricMeta[key].label}</span>
               </button>
             );
           })}
@@ -212,11 +249,16 @@ export default function StateExplorerSection({
             {metricMeta[chartMetric].source} ({metricMeta[chartMetric].unit})
           </span>
         </div>
-      </div>
+      </motion.div>
 
       {/* Row 1: Interactive India Choropleth Map (6 cols) + Side-by-Side State Comparator (6 cols) */}
       <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-        <div className="lg:col-span-6 flex flex-col">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.36, delay: 0.08, ease: EASE_OUT }}
+          className="lg:col-span-6 flex flex-col"
+        >
           <IndiaChoroplethMap
             states={STATE_PROFILES}
             metric={chartMetric}
@@ -227,10 +269,15 @@ export default function StateExplorerSection({
             onChangeClickTarget={setClickTarget}
             onSelectState={handleMapSelect}
           />
-        </div>
+        </motion.div>
 
         {/* Side-by-Side State Profile Comparison */}
-        <div className="lg:col-span-6 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden flex flex-col">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.36, delay: 0.14, ease: EASE_OUT }}
+          className="lg:col-span-6 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden flex flex-col"
+        >
           {/* Selectors Header */}
           <div className="p-5 bg-[#F8FAFC] dark:bg-[#162033] border-b border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -243,7 +290,7 @@ export default function StateExplorerSection({
               <select
                 id="primary-state-select"
                 value={primaryState.id}
-                onChange={(e) => setPrimaryId(e.target.value)}
+                onChange={(e) => handlePrimaryChange(e.target.value)}
                 className="w-full px-3 py-2 text-sm font-medium bg-white dark:bg-[#0F172A] border border-slate-300 dark:border-slate-700 rounded-lg text-slate-950 dark:text-slate-50 focus:outline-none focus:ring-2 focus:ring-[#1E3A8A] dark:focus:ring-[#60A5FA]"
               >
                 {STATE_PROFILES.map((s) => (
@@ -357,11 +404,16 @@ export default function StateExplorerSection({
               </div>
             </div>
           </div>
-        </div>
+        </motion.div>
       </div>
 
       {/* Row 2: Full-width Top States Ranking Bar Chart for Selected Metric & Region */}
-      <div className="mt-8 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6">
+      <motion.div
+        initial={{ opacity: 0, y: 18 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.38, delay: 0.2, ease: EASE_OUT }}
+        className="mt-8 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div>
             <h3 className="text-base font-semibold text-slate-950 dark:text-slate-50">
@@ -377,58 +429,72 @@ export default function StateExplorerSection({
         </div>
 
         <div className="w-full h-[280px]">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={comparisonChartData}
-              margin={{ top: 8, right: 16, left: 0, bottom: 20 }}
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={`${chartMetric}-${regionFilter}`}
+              initial={{ opacity: 0.4, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: EASE_OUT }}
+              className="w-full h-full"
             >
-              <CartesianGrid
-                strokeDasharray="3 3"
-                stroke={isDark ? '#1E293B' : '#E2E8F0'}
-                vertical={false}
-              />
-              <XAxis
-                dataKey="name"
-                interval={0}
-                angle={-22}
-                textAnchor="end"
-                height={54}
-                tick={{ fill: isDark ? '#94A3B8' : '#334155', fontSize: 11 }}
-                tickLine={false}
-                axisLine={{ stroke: isDark ? '#334155' : '#CBD5E1' }}
-              />
-              <YAxis
-                tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11 }}
-                tickLine={false}
-                axisLine={false}
-                width={46}
-              />
-              <Tooltip
-                cursor={{ fill: isDark ? '#1E293B' : '#F1F5F9' }}
-                formatter={(val) => [
-                  `${Number(val ?? 0).toLocaleString('en-IN')} ${metricMeta[chartMetric].unit}`,
-                  metricMeta[chartMetric].label,
-                ]}
-                contentStyle={{
-                  backgroundColor: '#0F172A',
-                  border: '1px solid #334155',
-                  borderRadius: '8px',
-                  fontSize: '12px',
-                  color: '#FFFFFF',
-                }}
-                itemStyle={{ color: '#FFFFFF' }}
-                labelStyle={{ color: '#CBD5E1', marginBottom: '2px' }}
-              />
-              <Bar
-                dataKey="value"
-                fill={isDark ? '#3B82F6' : '#1E3A8A'}
-                radius={[4, 4, 0, 0]}
-                maxBarSize={38}
-              />
-            </BarChart>
-          </ResponsiveContainer>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={comparisonChartData}
+                  margin={{ top: 8, right: 16, left: 0, bottom: 20 }}
+                >
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke={isDark ? '#1E293B' : '#E2E8F0'}
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="name"
+                    interval={0}
+                    angle={-22}
+                    textAnchor="end"
+                    height={54}
+                    tick={{ fill: isDark ? '#94A3B8' : '#334155', fontSize: 11 }}
+                    tickLine={false}
+                    axisLine={{ stroke: isDark ? '#334155' : '#CBD5E1' }}
+                  />
+                  <YAxis
+                    tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11 }}
+                    tickLine={false}
+                    axisLine={false}
+                    width={46}
+                  />
+                  <Tooltip
+                    cursor={{ fill: isDark ? '#1E293B' : '#F1F5F9' }}
+                    formatter={(val) => [
+                      `${Number(val ?? 0).toLocaleString('en-IN')} ${metricMeta[chartMetric].unit}`,
+                      metricMeta[chartMetric].label,
+                    ]}
+                    contentStyle={{
+                      backgroundColor: '#0F172A',
+                      border: '1px solid #334155',
+                      borderRadius: '8px',
+                      fontSize: '12px',
+                      color: '#FFFFFF',
+                    }}
+                    itemStyle={{ color: '#FFFFFF' }}
+                    labelStyle={{ color: '#CBD5E1', marginBottom: '2px' }}
+                  />
+                  <Bar
+                    dataKey="value"
+                    fill={isDark ? '#3B82F6' : '#1E3A8A'}
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={38}
+                    isAnimationActive={true}
+                    animationDuration={500}
+                    animationEasing="ease-out"
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </motion.div>
+          </AnimatePresence>
         </div>
-      </div>
+      </motion.div>
     </section>
   );
 }

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { motion } from 'motion/react';
 import { ExternalLink, RotateCcw } from 'lucide-react';
 import {
   CENTRAL_SCHEMES,
@@ -199,11 +200,18 @@ export default function SchemeFinderSection() {
           </button>
         </div>
       ) : (
-        <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
-          {matchedSchemes.map((scheme) => (
-            <article
+        <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
+          {matchedSchemes.map((scheme, idx) => (
+            <motion.article
               key={scheme.id}
-              className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-6 flex flex-col justify-between"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: 0.22,
+                delay: Math.min(idx * 0.03, 0.2),
+                ease: [0.16, 1, 0.3, 1],
+              }}
+              className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 flex flex-col justify-between"
             >
               <div>
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
@@ -250,7 +258,7 @@ export default function SchemeFinderSection() {
                   <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                 </a>
               </div>
-            </article>
+            </motion.article>
           ))}
         </div>
       )}

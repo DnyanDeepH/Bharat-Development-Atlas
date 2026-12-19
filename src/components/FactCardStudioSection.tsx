@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Check, Copy, Download, Printer } from 'lucide-react';
 import { INDICATOR_LEDGER } from '../data/developmentData';
 import {
@@ -433,20 +434,31 @@ export default function FactCardStudioSection({
                   { id: 'indicator', label: 'Indicator' },
                   { id: 'budget', label: 'Budget' },
                 ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setMode(tab.id)}
-                  className={`py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                    mode === tab.id
-                      ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+              ).map((tab) => {
+                const isActive = mode === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setMode(tab.id)}
+                    className={`relative py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                      isActive
+                        ? 'text-slate-950 dark:text-white font-semibold'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="fact-card-mode-tab"
+                        transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                        className="absolute inset-0 bg-white dark:bg-slate-700 rounded-md shadow-xs"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -596,14 +608,20 @@ export default function FactCardStudioSection({
 
         {/* Live Fact Card Preview (8 cols) — Also serves as Printable Report Sheet */}
         <div className="lg:col-span-8">
-          <div
-            id="printable-fact-card"
-            className={`rounded-2xl border overflow-hidden transition-colors ${
-              isDarkCard
-                ? 'bg-[#0B1120] border-slate-700 text-slate-50'
-                : 'bg-white border-slate-200 text-slate-950'
-            }`}
-          >
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={`${mode}-${cardModel.filenameSlug}-${cardTheme}`}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              id="printable-fact-card"
+              className={`rounded-2xl border overflow-hidden transition-colors ${
+                isDarkCard
+                  ? 'bg-[#0B1120] border-slate-700 text-slate-50'
+                  : 'bg-white border-slate-200 text-slate-950'
+              }`}
+            >
             {/* Top Brand Accent Bar */}
             <div className="h-1.5 w-full bg-[#1E3A8A] dark:bg-[#3B82F6]" />
 
@@ -707,7 +725,8 @@ export default function FactCardStudioSection({
                 </span>
               </div>
             </div>
-          </div>
+            </motion.div>
+          </AnimatePresence>
         </div>
       </div>
     </section>

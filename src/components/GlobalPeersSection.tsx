@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Bar,
   BarChart,
@@ -104,24 +105,35 @@ export default function GlobalPeersSection() {
           <div
             role="tablist"
             aria-label="Select global comparison metric"
-            className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg w-fit"
+            className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg overflow-x-auto max-w-full w-fit"
           >
-            {(Object.keys(METRIC_META) as PeerMetricKey[]).map((key) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={metric === key}
-                onClick={() => setMetric(key)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                  metric === key
-                    ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-slate-50 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
-                }`}
-              >
-                {METRIC_META[key].shortLabel}
-              </button>
-            ))}
+            {(Object.keys(METRIC_META) as PeerMetricKey[]).map((key) => {
+              const isSelected = metric === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setMetric(key)}
+                  className={`relative px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    isSelected
+                      ? 'text-slate-950 dark:text-slate-50 font-semibold'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
+                  }`}
+                >
+                  {isSelected && (
+                    <motion.span
+                      layoutId="global-peers-metric-tab"
+                      transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                      className="absolute inset-0 bg-white dark:bg-slate-700 rounded-md shadow-xs"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="relative z-10">{METRIC_META[key].shortLabel}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -138,32 +150,40 @@ export default function GlobalPeersSection() {
                 </span>
               </div>
 
-              <div className="w-full h-[290px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={chartData}
-                    layout="vertical"
-                    margin={{ top: 4, right: 24, left: 6, bottom: 4 }}
-                  >
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      stroke={isDark ? '#1E293B' : '#E2E8F0'}
-                      horizontal={false}
-                    />
-                    <XAxis
-                      type="number"
-                      tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11 }}
-                      tickLine={false}
-                      axisLine={{ stroke: isDark ? '#334155' : '#CBD5E1' }}
-                    />
-                    <YAxis
-                      type="category"
-                      dataKey="economy"
-                      width={108}
-                      tick={{ fill: isDark ? '#E2E8F0' : '#334155', fontSize: 12 }}
-                      tickLine={false}
-                      axisLine={false}
-                    />
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={metric}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                  className="w-full h-[260px] sm:h-[290px]"
+                >
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={chartData}
+                      layout="vertical"
+                      margin={{ top: 4, right: 16, left: 0, bottom: 4 }}
+                    >
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        stroke={isDark ? '#1E293B' : '#E2E8F0'}
+                        horizontal={false}
+                      />
+                      <XAxis
+                        type="number"
+                        tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11 }}
+                        tickLine={false}
+                        axisLine={{ stroke: isDark ? '#334155' : '#CBD5E1' }}
+                      />
+                      <YAxis
+                        type="category"
+                        dataKey="economy"
+                        width={86}
+                        tick={{ fill: isDark ? '#E2E8F0' : '#334155', fontSize: 11 }}
+                        tickLine={false}
+                        axisLine={false}
+                      />
                     <Tooltip
                       cursor={{ fill: isDark ? '#1E293B' : '#E2E8F0' }}
                       formatter={(val) => [
@@ -197,8 +217,9 @@ export default function GlobalPeersSection() {
                       ))}
                     </Bar>
                   </BarChart>
-                </ResponsiveContainer>
-              </div>
+                  </ResponsiveContainer>
+                </motion.div>
+              </AnimatePresence>
             </div>
 
             <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400">

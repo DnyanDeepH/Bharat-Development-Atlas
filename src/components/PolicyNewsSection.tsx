@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   AlertCircle,
   ArrowUpRight,
@@ -216,13 +217,21 @@ export default function PolicyNewsSection() {
                   role="tab"
                   aria-selected={isSelected}
                   onClick={() => handleSelectCategory(cat.id)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA] ${
+                  className={`relative px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA] ${
                     isSelected
-                      ? 'bg-[#1E3A8A] dark:bg-[#2563EB] text-white'
+                      ? 'text-white font-semibold'
                       : 'bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 hover:text-slate-950 dark:hover:text-white'
                   }`}
                 >
-                  {cat.label}
+                  {isSelected && (
+                    <motion.span
+                      layoutId="policy-news-category-tab"
+                      transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                      className="absolute inset-0 bg-[#1E3A8A] dark:bg-[#2563EB] rounded-md"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="relative z-10">{cat.label}</span>
                 </button>
               );
             })}
@@ -448,9 +457,16 @@ export default function PolicyNewsSection() {
             {/* Secondary Headlines Grid */}
             {secondaryHeadlines.length > 0 && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                {secondaryHeadlines.map((item) => (
-                  <article
+                {secondaryHeadlines.map((item, idx) => (
+                  <motion.article
                     key={item.id}
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.22,
+                      delay: Math.min(idx * 0.03, 0.2),
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
                     className="bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col justify-between hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
                   >
                     <div>
@@ -504,7 +520,7 @@ export default function PolicyNewsSection() {
                         </a>
                       )}
                     </div>
-                  </article>
+                  </motion.article>
                 ))}
               </div>
             )}

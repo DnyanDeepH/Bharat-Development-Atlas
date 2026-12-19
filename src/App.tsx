@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, LayoutGrid } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, LayoutGrid, Link2 } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import Header from './components/Header';
 import HeroSection from './components/HeroSection';
 import type { WorkspaceView } from './components/WorkspaceBar';
+import WorkspaceSidebar, {
+  type SidebarWorkspaceEntry,
+} from './components/WorkspaceSidebar';
 import OverviewHub from './components/OverviewHub';
 import GlobalSearchModal, { type SearchHit } from './components/GlobalSearchModal';
 import PolicyNewsSection from './components/PolicyNewsSection';
@@ -100,20 +103,35 @@ const WORKSPACE_SUBMODULES: Record<
   },
 };
 
+const WORKSPACE_ORDER: Exclude<WorkspaceView, 'overview'>[] = [
+  'states-budget',
+  'indicators',
+  'schemes-laws',
+  'policy-news',
+  'defence-roadmap',
+  'fiscal-sources',
+];
+
+const SIDEBAR_SHORT_TITLES: Record<Exclude<WorkspaceView, 'overview'>, string> = {
+  'states-budget': 'States & Budget',
+  indicators: 'Indicators & DPI',
+  'schemes-laws': 'Schemes & Laws',
+  'policy-news': 'Policy Newsroom',
+  'defence-roadmap': 'Defence & Roadmap',
+  'fiscal-sources': 'Fiscal & Sources',
+};
+
+const SIDEBAR_WORKSPACES: SidebarWorkspaceEntry[] = WORKSPACE_ORDER.map((id) => ({
+  id,
+  shortTitle: SIDEBAR_SHORT_TITLES[id],
+  modules: WORKSPACE_SUBMODULES[id].modules,
+}));
+
 const ORDERED_MODULES: {
   view: Exclude<WorkspaceView, 'overview'>;
   subModuleId: string;
   label: string;
-}[] = (
-  [
-    'states-budget',
-    'indicators',
-    'schemes-laws',
-    'policy-news',
-    'defence-roadmap',
-    'fiscal-sources',
-  ] as const
-).flatMap((view) =>
+}[] = WORKSPACE_ORDER.flatMap((view) =>
   WORKSPACE_SUBMODULES[view].modules.map((mod) => ({
     view,
     subModuleId: mod.id,
@@ -144,27 +162,158 @@ const MODULE_TRANSITION_VARIANTS = {
   }),
 };
 
+const DEFAULT_SUBMODULES: Record<Exclude<WorkspaceView, 'overview'>, string> = {
+  'policy-news': 'policy-news',
+  indicators: 'time-machine',
+  'states-budget': 'states-explorer',
+  'schemes-laws': 'scheme-finder',
+  'defence-roadmap': 'mega-projects',
+  'fiscal-sources': 'fact-cards',
+};
+
+const VALID_VIEWS = new Set<WorkspaceView>([
+  'overview',
+  'policy-news',
+  'indicators',
+  'states-budget',
+  'schemes-laws',
+  'defence-roadmap',
+  'fiscal-sources',
+]);
+
+function parseHashRoute(): {
+  view: WorkspaceView;
+  subModuleId?: string;
+  stateId?: string;
+} {
+  if (typeof window === 'undefined') return { view: 'overview' };
+  const raw = window.location.hash.replace(/^#\/?/, '');
+  if (!raw) return { view: 'overview' };
+  const [pathPart, queryPart] = raw.split('?');
+  const [viewSeg, subSeg] = pathPart.split('/').filter(Boolean);
+  const candidateView = (viewSeg ?? 'overview') as WorkspaceView;
+  if (!VALID_VIEWS.has(candidateView)) return { view: 'overview' };
+
+  const params = new URLSearchParams(queryPart ?? '');
+  const stateParam = params.get('state') || undefined;
+
+  if (candidateView === 'overview') {
+    return { view: 'overview', stateId: stateParam };
+  }
+
+  const validSubs = WORKSPACE_SUBMODULES[candidateView].modules.map((m) => m.id);
+  const resolvedSub =
+    subSeg && validSubs.includes(subSeg)
+      ? subSeg
+      : DEFAULT_SUBMODULES[candidateView];
+
+  return { view: candidateView, subModuleId: resolvedSub, stateId: stateParam };
+}
+
+function buildHashRoute(
+  view: WorkspaceView,
+  subModuleId?: string,
+  stateId?: string
+): string {
+  if (view === 'overview') return '#/';
+  const base = `#/${view}/${subModuleId ?? DEFAULT_SUBMODULES[view]}`;
+  if (
+    stateId &&
+    (subModuleId === 'states-explorer' || subModuleId === 'fact-cards')
+  ) {
+    return `${base}?state=${encodeURIComponent(stateId)}`;
+  }
+  return base;
+}
+
 function AtlasContent() {
-  const [activeView, setActiveView] = useState<WorkspaceView>('overview');
+  const [initialRoute] = useState(parseHashRoute);
+  const [activeView, setActiveView] = useState<WorkspaceView>(initialRoute.view);
   const [subModulesByView, setSubModulesByView] = useState<
     Record<Exclude<WorkspaceView, 'overview'>, string>
-  >({
-    'policy-news': 'policy-news',
-    indicators: 'time-machine',
-    'states-budget': 'states-explorer',
-    'schemes-laws': 'scheme-finder',
-    'defence-roadmap': 'mega-projects',
-    'fiscal-sources': 'fact-cards',
-  });
+  >(() => ({
+    ...DEFAULT_SUBMODULES,
+    ...(initialRoute.view !== 'overview' && initialRoute.subModuleId
+      ? { [initialRoute.view]: initialRoute.subModuleId }
+      : {}),
+  }));
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
   const [focusedStateId, setFocusedStateId] = useState<string | undefined>(
-    undefined
+    initialRoute.stateId
   );
   const [factCardStateId, setFactCardStateId] = useState<string | undefined>(
-    undefined
+    initialRoute.subModuleId === 'fact-cards' ? initialRoute.stateId : undefined
   );
   const [navDirection, setNavDirection] = useState<number>(1);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
+  const [linkCopied, setLinkCopied] = useState<boolean>(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem('bda_sidebar_collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleToggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('bda_sidebar_collapsed', next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const showToast = (msg: string) => {
+    setExportNotice(msg);
+    window.setTimeout(() => {
+      setExportNotice((prev) => (prev === msg ? null : prev));
+    }, 3000);
+  };
+
+  // Sync browser Back/Forward hash navigation
+  useEffect(() => {
+    const onHashChange = () => {
+      const parsed = parseHashRoute();
+      setActiveView(parsed.view);
+      if (parsed.view !== 'overview' && parsed.subModuleId) {
+        setSubModulesByView((prev) => ({
+          ...prev,
+          [parsed.view as Exclude<WorkspaceView, 'overview'>]:
+            parsed.subModuleId!,
+        }));
+      }
+      if (parsed.stateId) {
+        if (parsed.subModuleId === 'fact-cards') {
+          setFactCardStateId(parsed.stateId);
+        } else {
+          setFocusedStateId(parsed.stateId);
+        }
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  // Keep URL hash synced with current view, sub-module, and deep-linked state
+  useEffect(() => {
+    const activeSub =
+      activeView === 'overview' ? undefined : subModulesByView[activeView];
+    const activeState =
+      activeSub === 'fact-cards'
+        ? factCardStateId
+        : activeSub === 'states-explorer'
+          ? focusedStateId
+          : undefined;
+    const nextHash = buildHashRoute(activeView, activeSub, activeState);
+    if (window.location.hash !== nextHash) {
+      window.history.replaceState(null, '', nextHash);
+    }
+  }, [activeView, subModulesByView, focusedStateId, factCardStateId]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -209,7 +358,34 @@ function AtlasContent() {
     if (view !== 'overview' && validTargetSub) {
       setSubModulesByView((prev) => ({ ...prev, [view]: validTargetSub }));
     }
+    const nextHash = buildHashRoute(
+      view,
+      validTargetSub ?? (view === 'overview' ? undefined : subModulesByView[view]),
+      validTargetSub === 'states-explorer' ? focusedStateId : undefined
+    );
+    if (window.location.hash !== nextHash) {
+      window.history.pushState(null, '', nextHash);
+    }
     scrollToTopSmooth();
+  };
+
+  const handleCopyShareLink = async () => {
+    const shareUrl = window.location.href;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = shareUrl;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+    }
+    setLinkCopied(true);
+    showToast('Shareable link copied to clipboard.');
+    window.setTimeout(() => setLinkCopied(false), 2000);
   };
 
   const handleSearchNavigate = (hit: SearchHit) => {
@@ -230,6 +406,18 @@ function AtlasContent() {
   ) => {
     setNavDirection(computeDirection(view, subModuleId));
     setSubModulesByView((prev) => ({ ...prev, [view]: subModuleId }));
+    const nextHash = buildHashRoute(
+      view,
+      subModuleId,
+      subModuleId === 'states-explorer'
+        ? focusedStateId
+        : subModuleId === 'fact-cards'
+          ? factCardStateId
+          : undefined
+    );
+    if (window.location.hash !== nextHash) {
+      window.history.pushState(null, '', nextHash);
+    }
     scrollToTopSmooth();
   };
 
@@ -320,7 +508,12 @@ function AtlasContent() {
       case 'workforce-skilling':
         return <WorkforceSkillingSection />;
       case 'states-explorer':
-        return <StateExplorerSection initialStateId={focusedStateId} />;
+        return (
+          <StateExplorerSection
+            initialStateId={focusedStateId}
+            onActiveStateChange={(stateId) => setFocusedStateId(stateId)}
+          />
+        );
       case 'state-comparator':
         return (
           <StateComparatorSection onOpenFactCard={handleOpenStateFactCard} />
@@ -388,73 +581,107 @@ function AtlasContent() {
             <OverviewHub onNavigateView={handleNavigateView} />
           </>
         ) : (
-          <>
-            {/* Contextual Breadcrumb & Interactive Sub-Module Switcher */}
-            <div className="bg-white dark:bg-[#111827] border-b border-slate-200 dark:border-slate-800">
-              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div className="flex flex-wrap items-center gap-3 min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => handleNavigateView('overview')}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-[#1E3A8A] dark:hover:text-[#60A5FA] bg-[#F8FAFC] dark:bg-[#162033] border border-slate-200 dark:border-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Overview</span>
-                  </button>
-                  <span
-                    aria-hidden="true"
-                    className="text-slate-300 dark:text-slate-600 text-xs"
-                  >
-                    /
-                  </span>
-                  <h1 className="font-serif text-base sm:text-lg font-semibold text-slate-950 dark:text-slate-50 truncate">
-                    {WORKSPACE_SUBMODULES[activeView].title}
-                  </h1>
-                </div>
+          <div className="flex min-h-[calc(100vh-84px)]">
+            <WorkspaceSidebar
+              activeView={activeView}
+              activeSubModuleId={currentSubModule ?? DEFAULT_SUBMODULES[activeView]}
+              workspaces={SIDEBAR_WORKSPACES}
+              collapsed={sidebarCollapsed}
+              onToggleCollapse={handleToggleSidebar}
+              onNavigateView={handleNavigateView}
+              onSelectSubModule={handleSelectSubModule}
+            />
 
-                {WORKSPACE_SUBMODULES[activeView].modules.length > 1 && (
-                  <div
-                    role="tablist"
-                    aria-label="Select module inside workspace"
-                    className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg overflow-x-auto max-w-full"
-                  >
-                    {WORKSPACE_SUBMODULES[activeView].modules.map((mod) => {
-                      const isSelected = currentSubModule === mod.id;
-                      return (
-                        <button
-                          key={mod.id}
-                          type="button"
-                          role="tab"
-                          aria-selected={isSelected}
-                          onClick={() =>
-                            handleSelectSubModule(activeView, mod.id)
-                          }
-                          className={`relative px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA] ${
-                            isSelected
-                              ? 'text-white font-semibold'
-                              : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
-                          }`}
-                        >
-                          {isSelected && (
-                            <motion.span
-                              layoutId={`workspace-subtab-${activeView}`}
-                              transition={{
-                                type: 'spring',
-                                stiffness: 420,
-                                damping: 34,
-                              }}
-                              className="absolute inset-0 bg-[#1E3A8A] dark:bg-[#2563EB] rounded-md"
-                              aria-hidden="true"
-                            />
-                          )}
-                          <span className="relative z-10">{mod.label}</span>
-                        </button>
-                      );
-                    })}
+            <div className="flex-1 min-w-0 flex flex-col">
+              {/* Contextual Breadcrumb & Mobile/Tablet Sub-Module Switcher */}
+              <div className="bg-white dark:bg-[#111827] border-b border-slate-200 dark:border-slate-800">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => handleNavigateView('overview')}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-[#1E3A8A] dark:hover:text-[#60A5FA] bg-[#F8FAFC] dark:bg-[#162033] border border-slate-200 dark:border-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Overview</span>
+                    </button>
+                    <span
+                      aria-hidden="true"
+                      className="text-slate-300 dark:text-slate-600 text-xs"
+                    >
+                      /
+                    </span>
+                    <h1 className="font-serif text-base sm:text-lg font-semibold text-slate-950 dark:text-slate-50 truncate">
+                      {WORKSPACE_SUBMODULES[activeView].title}
+                    </h1>
+                    <button
+                      type="button"
+                      onClick={handleCopyShareLink}
+                      aria-label="Copy shareable link to this exact view"
+                      title="Copy direct URL link to share this module"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:text-[#1E3A8A] dark:hover:text-[#60A5FA] bg-[#F8FAFC] dark:bg-[#162033] border border-slate-200 dark:border-slate-700 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      {linkCopied ? (
+                        <>
+                          <Check
+                            className="w-3 h-3 text-emerald-600 dark:text-emerald-400"
+                            aria-hidden="true"
+                          />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Link2 className="w-3 h-3" aria-hidden="true" />
+                          <span>Copy link</span>
+                        </>
+                      )}
+                    </button>
                   </div>
-                )}
+
+                  {/* Mobile/Tablet sub-module tabs (desktop uses WorkspaceSidebar) */}
+                  {WORKSPACE_SUBMODULES[activeView].modules.length > 1 && (
+                    <div
+                      role="tablist"
+                      aria-label="Select module inside workspace"
+                      className="lg:hidden flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg overflow-x-auto max-w-full"
+                    >
+                      {WORKSPACE_SUBMODULES[activeView].modules.map((mod) => {
+                        const isSelected = currentSubModule === mod.id;
+                        return (
+                          <button
+                            key={mod.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={isSelected}
+                            onClick={() =>
+                              handleSelectSubModule(activeView, mod.id)
+                            }
+                            className={`relative px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA] ${
+                              isSelected
+                                ? 'text-white font-semibold'
+                                : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
+                            }`}
+                          >
+                            {isSelected && (
+                              <motion.span
+                                layoutId={`workspace-subtab-${activeView}`}
+                                transition={{
+                                  type: 'spring',
+                                  stiffness: 420,
+                                  damping: 34,
+                                }}
+                                className="absolute inset-0 bg-[#1E3A8A] dark:bg-[#2563EB] rounded-md"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span className="relative z-10">{mod.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
 
             {/* Single Focused Interactive Module — Smooth Framer Motion Transition */}
             <AnimatePresence mode="wait" custom={navDirection}>
@@ -546,7 +773,8 @@ function AtlasContent() {
                 )}
               </div>
             </div>
-          </>
+            </div>
+          </div>
         )}
       </main>
 

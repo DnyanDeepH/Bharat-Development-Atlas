@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Bar,
   BarChart,
@@ -120,42 +121,58 @@ export default function DefenceSpaceSection() {
               </div>
 
               <div className="inline-flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
-                <button
-                  type="button"
-                  onClick={() => setDefenceMetric('exports')}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                    defenceMetric === 'exports'
-                      ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-slate-50 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
-                  }`}
-                >
-                  Exports (₹ Cr)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDefenceMetric('production')}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                    defenceMetric === 'production'
-                      ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-slate-50 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
-                  }`}
-                >
-                  Production (₹L Cr)
-                </button>
+                {(
+                  [
+                    { id: 'exports', label: 'Exports (₹ Cr)' },
+                    { id: 'production', label: 'Production (₹L Cr)' },
+                  ] as const
+                ).map((opt) => {
+                  const isActive = defenceMetric === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setDefenceMetric(opt.id)}
+                      className={`relative px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                        isActive
+                          ? 'text-slate-950 dark:text-slate-50 font-semibold'
+                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
+                      }`}
+                    >
+                      {isActive && (
+                        <motion.span
+                          layoutId="defence-metric-tab"
+                          transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                          className="absolute inset-0 bg-white dark:bg-slate-700 rounded-md shadow-xs"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span className="relative z-10">{opt.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            <div className="w-full h-[270px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={DEFENCE_EXPORTS_SERIES}
-                  margin={{ top: 8, right: 16, left: 4, bottom: 4 }}
-                >
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    stroke={isDark ? '#1E293B' : '#E2E8F0'}
-                    vertical={false}
-                  />
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={defenceMetric}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                className="w-full h-[250px] sm:h-[280px]"
+              >
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={DEFENCE_EXPORTS_SERIES}
+                    margin={{ top: 8, right: 8, left: -8, bottom: 4 }}
+                  >
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      stroke={isDark ? '#1E293B' : '#E2E8F0'}
+                      vertical={false}
+                    />
                   <XAxis
                     dataKey="year"
                     tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 12 }}
@@ -200,10 +217,12 @@ export default function DefenceSpaceSection() {
                     }
                     radius={[4, 4, 0, 0]}
                     maxBarSize={44}
+                    isAnimationActive
                   />
                 </BarChart>
               </ResponsiveContainer>
-            </div>
+              </motion.div>
+            </AnimatePresence>
           </div>
 
           {/* Trade Agreements Sub-band */}

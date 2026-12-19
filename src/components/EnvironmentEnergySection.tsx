@@ -1,3 +1,4 @@
+import { motion } from 'motion/react';
 import {
   Area,
   AreaChart,
@@ -61,9 +62,12 @@ export default function EnvironmentEnergySection() {
           </div>
         </div>
         <div className="mt-4 h-3 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-          <div
-            className="h-full bg-emerald-600 dark:bg-emerald-500 rounded-full"
-            style={{ width: `${targetProgressPct}%` }}
+          <motion.div
+            className="h-full bg-emerald-600 dark:bg-emerald-500 rounded-full origin-left"
+            initial={{ scaleX: 0 }}
+            whileInView={{ scaleX: targetProgressPct / 100 }}
+            viewport={{ once: true, amount: 0.4 }}
+            transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
           />
         </div>
         <div className="mt-2 flex flex-wrap justify-between text-xs text-slate-500 dark:text-slate-400">
@@ -112,11 +116,11 @@ export default function EnvironmentEnergySection() {
               Source: Ministry of New & Renewable Energy (MNRE) & Central Electricity Authority
             </p>
           </div>
-          <div className="w-full h-[270px] flex-1">
+          <div className="w-full h-[250px] sm:h-[270px] flex-1">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
                 data={CLEAN_ENERGY_MIX_SERIES}
-                margin={{ top: 8, right: 14, left: 0, bottom: 4 }}
+                margin={{ top: 8, right: 8, left: -10, bottom: 4 }}
               >
                 <CartesianGrid
                   strokeDasharray="3 3"
@@ -185,11 +189,11 @@ export default function EnvironmentEnergySection() {
               Source: MoRTH Vahan Dashboard · Share of all vehicle sales rose from 0.5% to 8.2%
             </p>
           </div>
-          <div className="w-full h-[270px] flex-1">
+          <div className="w-full h-[250px] sm:h-[270px] flex-1">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={EV_VAHAN_SERIES}
-                margin={{ top: 8, right: 14, left: 0, bottom: 4 }}
+                margin={{ top: 8, right: 8, left: -12, bottom: 4 }}
               >
                 <CartesianGrid
                   strokeDasharray="3 3"
@@ -242,14 +246,14 @@ export default function EnvironmentEnergySection() {
             </p>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs sm:text-sm">
+            <table className="w-full text-left border-collapse text-xs sm:text-sm min-w-[500px]">
               <thead>
-                <tr className="bg-[#F8FAFC] dark:bg-[#162033] border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                  <th className="py-3 px-4">City</th>
-                  <th className="py-3 px-4 text-right">2018–19</th>
-                  <th className="py-3 px-4 text-right">Recent Avg</th>
-                  <th className="py-3 px-4 text-right">Shift</th>
-                  <th className="py-3 px-4">Assessment</th>
+                <tr className="bg-[#F8FAFC] dark:bg-[#162033] border-b border-slate-200 dark:border-slate-800 text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  <th className="py-2.5 px-3 sm:px-4">City</th>
+                  <th className="py-2.5 px-3 sm:px-4 text-right">2018–19</th>
+                  <th className="py-2.5 px-3 sm:px-4 text-right">Recent Avg</th>
+                  <th className="py-2.5 px-3 sm:px-4 text-right">Shift</th>
+                  <th className="py-2.5 px-3 sm:px-4">Assessment</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">

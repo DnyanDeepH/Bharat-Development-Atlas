@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Bar,
   BarChart,
@@ -21,6 +22,9 @@ import {
   STATE_SDG_SCORES,
 } from '../data/advancedModulesData';
 import { useTheme } from '../context/ThemeContext';
+
+const EASE_OUT = [0.16, 1, 0.3, 1] as const;
+const TAB_SPRING = { type: 'spring' as const, stiffness: 440, damping: 34 };
 
 interface StateComparatorSectionProps {
   onOpenFactCard?: (stateId: string) => void;
@@ -258,7 +262,12 @@ export default function StateComparatorSection({
       className="py-12 lg:py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
     >
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-slate-200 dark:border-slate-800">
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, ease: EASE_OUT }}
+        className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-slate-200 dark:border-slate-800"
+      >
         <div>
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
             Side-by-Side State & UT Benchmark · MoSPI · NITI Aayog SDG · JJM · MNRE · MoRTH
@@ -292,7 +301,7 @@ export default function StateComparatorSection({
             </button>
           )}
         </div>
-      </div>
+      </motion.div>
 
       {/* Quick Presets */}
       <div className="mt-5 flex flex-wrap items-center gap-2">
@@ -318,8 +327,15 @@ export default function StateComparatorSection({
         }`}
       >
         {selectedStates.map((st, idx) => (
-          <div
+          <motion.div
             key={`slot-${idx}`}
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              duration: 0.32,
+              delay: 0.06 + idx * 0.05,
+              ease: EASE_OUT,
+            }}
             className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-4"
           >
             <div className="flex items-center justify-between gap-2 mb-2">
@@ -364,7 +380,7 @@ export default function StateComparatorSection({
                 <ArrowRight className="w-3 h-3" aria-hidden="true" />
               </button>
             )}
-          </div>
+          </motion.div>
         ))}
       </div>
 
@@ -435,7 +451,12 @@ export default function StateComparatorSection({
 
       {/* Visual Charts: Multi-Dimensional Radar + Focused Bar Comparison */}
       <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        <div className="lg:col-span-6 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col">
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.38, delay: 0.14, ease: EASE_OUT }}
+          className="lg:col-span-6 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col"
+        >
           <div className="mb-3">
             <h3 className="text-base font-semibold text-slate-950 dark:text-slate-50">
               6-Dimension Normalized Profile Radar
@@ -445,45 +466,70 @@ export default function StateComparatorSection({
             </p>
           </div>
           <div className="w-full h-[310px] flex-1">
-            <ResponsiveContainer width="100%" height="100%">
-              <RadarChart data={radarData} outerRadius="72%">
-                <PolarGrid stroke={isDark ? '#334155' : '#CBD5E1'} />
-                <PolarAngleAxis
-                  dataKey="axis"
-                  tick={{ fill: isDark ? '#CBD5E1' : '#334155', fontSize: 11 }}
-                />
-                <PolarRadiusAxis
-                  angle={30}
-                  domain={[0, 100]}
-                  tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 10 }}
-                />
-                {selectedStates.map((st, idx) => (
-                  <Radar
-                    key={`radar-${idx}`}
-                    name={st.name.replace(' (NCT)', '')}
-                    dataKey={`s${idx}`}
-                    stroke={colors[idx]}
-                    fill={colors[idx]}
-                    fillOpacity={0.18}
-                    strokeWidth={2}
-                  />
-                ))}
-                <Legend wrapperStyle={{ fontSize: '12px' }} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#0F172A',
-                    border: '1px solid #334155',
-                    borderRadius: '8px',
-                    fontSize: '12px',
-                    color: '#FFFFFF',
-                  }}
-                />
-              </RadarChart>
-            </ResponsiveContainer>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={selectedIds.join('|')}
+                initial={{ opacity: 0.45, scale: 0.97 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0.2, scale: 0.98 }}
+                transition={{ duration: 0.26, ease: EASE_OUT }}
+                className="w-full h-full"
+              >
+                <ResponsiveContainer width="100%" height="100%">
+                  <RadarChart data={radarData} outerRadius="72%">
+                    <PolarGrid stroke={isDark ? '#334155' : '#CBD5E1'} />
+                    <PolarAngleAxis
+                      dataKey="axis"
+                      tick={{
+                        fill: isDark ? '#CBD5E1' : '#334155',
+                        fontSize: 11,
+                      }}
+                    />
+                    <PolarRadiusAxis
+                      angle={30}
+                      domain={[0, 100]}
+                      tick={{
+                        fill: isDark ? '#94A3B8' : '#64748B',
+                        fontSize: 10,
+                      }}
+                    />
+                    {selectedStates.map((st, idx) => (
+                      <Radar
+                        key={`radar-${idx}`}
+                        name={st.name.replace(' (NCT)', '')}
+                        dataKey={`s${idx}`}
+                        stroke={colors[idx]}
+                        fill={colors[idx]}
+                        fillOpacity={0.18}
+                        strokeWidth={2}
+                        isAnimationActive={true}
+                        animationDuration={500}
+                        animationEasing="ease-out"
+                      />
+                    ))}
+                    <Legend wrapperStyle={{ fontSize: '12px' }} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#0F172A',
+                        border: '1px solid #334155',
+                        borderRadius: '8px',
+                        fontSize: '12px',
+                        color: '#FFFFFF',
+                      }}
+                    />
+                  </RadarChart>
+                </ResponsiveContainer>
+              </motion.div>
+            </AnimatePresence>
           </div>
-        </div>
+        </motion.div>
 
-        <div className="lg:col-span-6 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col">
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.38, delay: 0.2, ease: EASE_OUT }}
+          className="lg:col-span-6 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
               <h3 className="text-base font-semibold text-slate-950 dark:text-slate-50">
@@ -502,71 +548,104 @@ export default function StateComparatorSection({
             className="flex flex-wrap gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg mb-4"
           >
             {(Object.keys(metricDefs) as (keyof typeof metricDefs)[]).map(
-              (key) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={barMetric === key}
-                  onClick={() => setBarMetric(key)}
-                  className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                    barMetric === key
-                      ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-slate-50 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
-                  }`}
-                >
-                  {metricDefs[key].label}
-                </button>
-              )
+              (key) => {
+                const isSelected = barMetric === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => setBarMetric(key)}
+                    className={`relative px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                      isSelected
+                        ? 'text-slate-950 dark:text-slate-50'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
+                    }`}
+                  >
+                    {isSelected && (
+                      <motion.span
+                        layoutId="state-cmp-metric-active"
+                        transition={TAB_SPRING}
+                        className="absolute inset-0 bg-white dark:bg-slate-700 rounded-md shadow-xs"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="relative z-10">
+                      {metricDefs[key].label}
+                    </span>
+                  </button>
+                );
+              }
             )}
           </div>
 
           <div className="w-full h-[250px] flex-1">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={barData}
-                margin={{ top: 10, right: 20, left: 0, bottom: 10 }}
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={`${barMetric}-${selectedIds.join('|')}`}
+                initial={{ opacity: 0.45, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.22, ease: EASE_OUT }}
+                className="w-full h-full"
               >
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  stroke={isDark ? '#1E293B' : '#E2E8F0'}
-                  vertical={false}
-                />
-                <XAxis
-                  dataKey="name"
-                  tick={{ fill: isDark ? '#CBD5E1' : '#334155', fontSize: 12 }}
-                  tickLine={false}
-                  axisLine={{ stroke: isDark ? '#334155' : '#CBD5E1' }}
-                />
-                <YAxis
-                  tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11 }}
-                  tickLine={false}
-                  axisLine={false}
-                  width={54}
-                />
-                <Tooltip
-                  formatter={(v) => [
-                    `${Number(v ?? 0).toLocaleString('en-IN')} ${metricDefs[barMetric].unit}`,
-                    metricDefs[barMetric].label,
-                  ]}
-                  contentStyle={{
-                    backgroundColor: '#0F172A',
-                    border: '1px solid #334155',
-                    borderRadius: '8px',
-                    fontSize: '12px',
-                    color: '#FFFFFF',
-                  }}
-                />
-                <Bar
-                  dataKey="value"
-                  fill={isDark ? '#3B82F6' : '#1E3A8A'}
-                  radius={[6, 6, 0, 0]}
-                  maxBarSize={64}
-                />
-              </BarChart>
-            </ResponsiveContainer>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={barData}
+                    margin={{ top: 10, right: 20, left: 0, bottom: 10 }}
+                  >
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      stroke={isDark ? '#1E293B' : '#E2E8F0'}
+                      vertical={false}
+                    />
+                    <XAxis
+                      dataKey="name"
+                      tick={{
+                        fill: isDark ? '#CBD5E1' : '#334155',
+                        fontSize: 12,
+                      }}
+                      tickLine={false}
+                      axisLine={{ stroke: isDark ? '#334155' : '#CBD5E1' }}
+                    />
+                    <YAxis
+                      tick={{
+                        fill: isDark ? '#94A3B8' : '#475569',
+                        fontSize: 11,
+                      }}
+                      tickLine={false}
+                      axisLine={false}
+                      width={54}
+                    />
+                    <Tooltip
+                      formatter={(v) => [
+                        `${Number(v ?? 0).toLocaleString('en-IN')} ${metricDefs[barMetric].unit}`,
+                        metricDefs[barMetric].label,
+                      ]}
+                      contentStyle={{
+                        backgroundColor: '#0F172A',
+                        border: '1px solid #334155',
+                        borderRadius: '8px',
+                        fontSize: '12px',
+                        color: '#FFFFFF',
+                      }}
+                    />
+                    <Bar
+                      dataKey="value"
+                      fill={isDark ? '#3B82F6' : '#1E3A8A'}
+                      radius={[6, 6, 0, 0]}
+                      maxBarSize={64}
+                      isAnimationActive={true}
+                      animationDuration={480}
+                      animationEasing="ease-out"
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </motion.div>
+            </AnimatePresence>
           </div>
-        </div>
+        </motion.div>
       </div>
     </section>
   );

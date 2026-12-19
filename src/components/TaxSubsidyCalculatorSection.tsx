@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   Bar,
   BarChart,
@@ -84,9 +85,11 @@ export default function TaxSubsidyCalculatorSection() {
   }, [solarKw, isFarmerPmKisan, isUjjwala, hasAyushman, hasSenior70]);
 
   const chartData = [
-    { name: 'New Regime (FY26)', tax: newRegime.totalTax },
-    { name: 'Old Regime (with Deductions)', tax: oldRegime.totalTax },
+    { name: 'New (FY26)', tax: newRegime.totalTax },
+    { name: 'Old (Ded.)', tax: oldRegime.totalTax },
   ];
+
+  const totalClaimedDeductions = sec80C + sec80D + hraOrHomeLoan + nps80CCD1B;
 
   const incomePresets = [
     { label: '₹7.5L', value: 750000 },
@@ -434,9 +437,9 @@ export default function TaxSubsidyCalculatorSection() {
                   )}
                 </div>
               </div>
-              <div className="text-right">
+              <div className="text-left sm:text-right">
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Best Effective Tax Rate
+                  Best Effective Tax Rate · Claimed ₹{(totalClaimedDeductions / 100000).toFixed(2)}L deductions
                 </div>
                 <div className="font-mono text-xl font-bold text-[#1E3A8A] dark:text-[#60A5FA] tabular-nums">
                   {Math.min(
@@ -559,12 +562,17 @@ export default function TaxSubsidyCalculatorSection() {
             </div>
 
             {/* Visual Tax Comparison Chart */}
-            <div className="mt-6 h-[190px] w-full">
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+              className="mt-6 h-[170px] sm:h-[190px] w-full"
+            >
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                   data={chartData}
                   layout="vertical"
-                  margin={{ top: 4, right: 28, left: 10, bottom: 4 }}
+                  margin={{ top: 4, right: 20, left: 0, bottom: 4 }}
                 >
                   <CartesianGrid
                     strokeDasharray="3 3"
@@ -581,7 +589,7 @@ export default function TaxSubsidyCalculatorSection() {
                   <YAxis
                     type="category"
                     dataKey="name"
-                    width={165}
+                    width={84}
                     tick={{ fill: isDark ? '#CBD5E1' : '#334155', fontSize: 11 }}
                     tickLine={false}
                     axisLine={false}
@@ -601,10 +609,11 @@ export default function TaxSubsidyCalculatorSection() {
                     fill={isDark ? '#3B82F6' : '#1E3A8A'}
                     radius={[0, 6, 6, 0]}
                     maxBarSize={32}
+                    isAnimationActive
                   />
                 </BarChart>
               </ResponsiveContainer>
-            </div>
+            </motion.div>
           </div>
 
           {/* Household Subsidy & Welfare Value Summary */}

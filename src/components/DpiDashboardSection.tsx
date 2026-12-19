@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Area,
   AreaChart,
@@ -121,7 +122,7 @@ export default function DpiDashboardSection() {
             <div
               role="tablist"
               aria-label="Select DPI trajectory chart"
-              className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg w-fit shrink-0"
+              className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg overflow-x-auto max-w-full w-fit shrink-0"
             >
               {(
                 [
@@ -129,27 +130,46 @@ export default function DpiDashboardSection() {
                   { id: 'upiValue', label: 'UPI Value' },
                   { id: 'fastag', label: 'FASTag Tolls' },
                 ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={chartMode === tab.id}
-                  onClick={() => setChartMode(tab.id)}
-                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                    chartMode === tab.id
-                      ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-slate-50 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+              ).map((tab) => {
+                const isActive = chartMode === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setChartMode(tab.id)}
+                    className={`relative px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      isActive
+                        ? 'text-slate-950 dark:text-slate-50 font-semibold'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="dpi-chart-tab"
+                        transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                        className="absolute inset-0 bg-white dark:bg-slate-700 rounded-md shadow-xs"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          <div className="w-full h-[300px] flex-1">
-            <ResponsiveContainer width="100%" height="100%">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={chartMode}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              className="w-full h-[260px] sm:h-[300px] flex-1"
+            >
+              <ResponsiveContainer width="100%" height="100%">
               {chartMode === 'fastag' ? (
                 <BarChart
                   data={DPI_TRAJECTORY_SERIES}
@@ -236,11 +256,20 @@ export default function DpiDashboardSection() {
                 </AreaChart>
               )}
             </ResponsiveContainer>
-          </div>
+            </motion.div>
+          </AnimatePresence>
         </div>
 
         {/* Selected Platform Detail Panel (5 cols) */}
-        <div className="lg:col-span-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 flex flex-col justify-between">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activePillar.id}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="lg:col-span-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 flex flex-col justify-between"
+          >
           <div>
             <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
               Selected Rail · {activePillar.agency}
@@ -296,7 +325,8 @@ export default function DpiDashboardSection() {
               <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
             </a>
           </div>
-        </div>
+          </motion.div>
+        </AnimatePresence>
       </div>
     </section>
   );

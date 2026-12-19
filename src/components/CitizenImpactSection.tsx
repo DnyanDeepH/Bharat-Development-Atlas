@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { CITIZEN_PROFILES } from '../data/developmentData';
 
 export default function CitizenImpactSection() {
@@ -29,7 +30,7 @@ export default function CitizenImpactSection() {
         <div
           role="tablist"
           aria-label="Select citizen profile"
-          className="mt-6 flex flex-wrap items-center gap-1.5 p-1 bg-slate-200/70 dark:bg-slate-800 rounded-lg w-fit"
+          className="mt-6 flex items-center gap-1.5 p-1 bg-slate-200/70 dark:bg-slate-800 rounded-lg overflow-x-auto max-w-full w-fit"
         >
           {CITIZEN_PROFILES.map((profile) => {
             const isActive = profile.id === activeProfile.id;
@@ -40,13 +41,21 @@ export default function CitizenImpactSection() {
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setSelectedId(profile.id)}
-                className={`px-3.5 py-2 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA] ${
+                className={`relative px-3.5 py-2 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA] ${
                   isActive
-                    ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-slate-50 shadow-xs'
+                    ? 'text-slate-950 dark:text-slate-50 font-semibold'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                 }`}
               >
-                {profile.title}
+                {isActive && (
+                  <motion.span
+                    layoutId="citizen-profile-tab"
+                    transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                    className="absolute inset-0 bg-white dark:bg-slate-700 rounded-md shadow-xs"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10">{profile.title}</span>
               </button>
             );
           })}
@@ -54,7 +63,15 @@ export default function CitizenImpactSection() {
       </div>
 
       {/* Asymmetric 2-column Briefing */}
-      <div className="mt-8 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={activeProfile.id}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+          className="mt-8 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden"
+        >
         {/* Profile Summary Strip */}
         <div className="px-6 py-5 bg-[#F8FAFC] dark:bg-[#162033] border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
@@ -150,7 +167,8 @@ export default function CitizenImpactSection() {
             </div>
           </div>
         </div>
-      </div>
+        </motion.div>
+      </AnimatePresence>
     </section>
   );
 }

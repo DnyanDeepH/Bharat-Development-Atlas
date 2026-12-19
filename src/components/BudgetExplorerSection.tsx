@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Bar,
   BarChart,
@@ -73,7 +74,7 @@ export default function BudgetExplorerSection() {
           <div
             role="tablist"
             aria-label="Select Union Budget year"
-            className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg shrink-0 w-fit"
+            className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg shrink-0 w-fit overflow-x-auto max-w-full"
           >
             {UNION_BUDGET_YEARS.map((item) => {
               const isSelected = item.fiscalYear === budget.fiscalYear;
@@ -91,13 +92,21 @@ export default function BudgetExplorerSection() {
                         : item.rupeeComesFrom;
                     setSelectedSliceLabel(nextList[0].label);
                   }}
-                  className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`relative px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     isSelected
-                      ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-slate-50 shadow-xs'
+                      ? 'text-slate-950 dark:text-slate-50 font-semibold'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                   }`}
                 >
-                  {item.label}
+                  {isSelected && (
+                    <motion.span
+                      layoutId="budget-explorer-year-tab"
+                      transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                      className="absolute inset-0 bg-white dark:bg-slate-700 rounded-md shadow-xs"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="relative z-10">{item.label}</span>
                 </button>
               );
             })}
@@ -154,28 +163,36 @@ export default function BudgetExplorerSection() {
                 </h3>
 
                 <div className="inline-flex items-center p-1 bg-slate-200/70 dark:bg-slate-800 rounded-lg">
-                  <button
-                    type="button"
-                    onClick={() => handleFlowSwitch('goesTo')}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                      activeFlow === 'goesTo'
-                        ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-slate-50 shadow-xs'
-                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
-                    }`}
-                  >
-                    Rupee Goes To
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleFlowSwitch('comesFrom')}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                      activeFlow === 'comesFrom'
-                        ? 'bg-white dark:bg-slate-700 text-slate-950 dark:text-slate-50 shadow-xs'
-                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
-                    }`}
-                  >
-                    Rupee Comes From
-                  </button>
+                  {(
+                    [
+                      { id: 'goesTo', label: 'Rupee Goes To' },
+                      { id: 'comesFrom', label: 'Rupee Comes From' },
+                    ] as const
+                  ).map((flow) => {
+                    const isActive = activeFlow === flow.id;
+                    return (
+                      <button
+                        key={flow.id}
+                        type="button"
+                        onClick={() => handleFlowSwitch(flow.id)}
+                        className={`relative px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                          isActive
+                            ? 'text-slate-950 dark:text-slate-50 font-semibold'
+                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
+                        }`}
+                      >
+                        {isActive && (
+                          <motion.span
+                            layoutId="budget-explorer-flow-tab"
+                            transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                            className="absolute inset-0 bg-white dark:bg-slate-700 rounded-md shadow-xs"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className="relative z-10">{flow.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -189,7 +206,7 @@ export default function BudgetExplorerSection() {
                       : slice.color;
                   return (
                     <button
-                      key={slice.label}
+                      key={`${activeFlow}-${budget.fiscalYear}-${slice.label}`}
                       type="button"
                       onClick={() => setSelectedSliceLabel(slice.label)}
                       className={`w-full text-left px-3 py-2 rounded-lg transition-colors cursor-pointer ${
@@ -202,17 +219,17 @@ export default function BudgetExplorerSection() {
                         <span className="font-medium text-slate-900 dark:text-slate-100">
                           {slice.label}
                         </span>
-                        <span className="font-mono font-semibold text-slate-950 dark:text-slate-50 tabular-nums">
-                          {slice.paise} paise ({slice.paise}%)
+                        <span className="font-mono font-semibold text-slate-950 dark:text-slate-50 tabular-nums shrink-0">
+                          {slice.paise}p ({slice.paise}%)
                         </span>
                       </div>
                       <div className="h-2 w-full bg-slate-200 dark:bg-slate-700/80 rounded-full overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-transform duration-300 origin-left"
-                          style={{
-                            backgroundColor: barColor,
-                            transform: `scaleX(${slice.paise / 28})`,
-                          }}
+                        <motion.div
+                          className="h-full rounded-full origin-left"
+                          style={{ backgroundColor: barColor }}
+                          initial={{ scaleX: 0 }}
+                          animate={{ scaleX: Math.min(1, slice.paise / 28) }}
+                          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
                         />
                       </div>
                     </button>
@@ -221,17 +238,26 @@ export default function BudgetExplorerSection() {
               </div>
             </div>
 
-            <div className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-700">
-              <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                {activeSlice.label} — {activeSlice.paise} paise per ₹1
-              </div>
-              <p className="mt-1 text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                {activeSlice.detail}
-              </p>
-              <div className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
-                Source: {budget.source}
-              </div>
-            </div>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={`${budget.fiscalYear}-${activeFlow}-${activeSlice.label}`}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-700"
+              >
+                <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                  {activeSlice.label} — {activeSlice.paise} paise per ₹1
+                </div>
+                <p className="mt-1 text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {activeSlice.detail}
+                </p>
+                <div className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+                  Source: {budget.source}
+                </div>
+              </motion.div>
+            </AnimatePresence>
           </div>
 
           {/* Personal Tax Rupee Calculator (5 cols) */}
@@ -328,11 +354,11 @@ export default function BudgetExplorerSection() {
             </span>
           </div>
 
-          <div className="w-full h-[290px]">
+          <div className="w-full h-[260px] sm:h-[295px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={MINISTRY_OUTLAY_COMPARISON}
-                margin={{ top: 8, right: 16, left: 4, bottom: 4 }}
+                margin={{ top: 8, right: 8, left: -10, bottom: 4 }}
               >
                 <CartesianGrid
                   strokeDasharray="3 3"

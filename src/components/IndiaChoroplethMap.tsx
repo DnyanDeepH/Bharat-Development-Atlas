@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Crosshair,
   ExternalLink,
@@ -1211,128 +1212,152 @@ export default function IndiaChoroplethMap({
 
       {/* Bottom Panel: Deep Focused Local Breakdown OR Quick Hover Inspector + Legend */}
       <div className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
-        {focusedState ? (
-          <div className="bg-[#F8FAFC] dark:bg-[#162033] border border-slate-200 dark:border-slate-700/80 rounded-lg p-3.5 space-y-3">
-            {/* Focused Header */}
-            <div className="flex flex-wrap items-start justify-between gap-2 pb-2.5 border-b border-slate-200/80 dark:border-slate-700/70">
-              <div className="min-w-0">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-[#1E3A8A] dark:text-[#60A5FA] font-semibold">
-                  Local Development Breakdown · {focusedState.region}
-                </div>
-                <div className="text-sm font-semibold text-slate-950 dark:text-slate-50 mt-0.5">
-                  {focusedState.name}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() =>
-                    onChangeClickTarget(
-                      clickTarget === 'primary' ? 'compare' : 'primary'
-                    )
-                  }
-                  className="px-2 py-1 text-[11px] font-medium rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0F172A] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                >
-                  {clickTarget === 'primary'
-                    ? 'Next click: Compare'
-                    : 'Next click: Primary'}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleResetView}
-                  className="px-2 py-1 text-[11px] font-semibold rounded bg-slate-900 dark:bg-slate-200 text-white dark:text-slate-900 hover:opacity-90 transition-opacity cursor-pointer"
-                >
-                  Zoom Out
-                </button>
-              </div>
-            </div>
-
-            {/* 5-Metric Local Breakdown Bars */}
-            <div className="space-y-2">
-              {focusedBreakdownRows.map((row) => {
-                const isActiveMetric = row.key === metric;
-                return (
-                  <div
-                    key={row.key}
-                    className={`rounded-md px-2.5 py-1.5 transition-colors ${
-                      isActiveMetric
-                        ? 'bg-white dark:bg-[#0F172A] border border-[#1E3A8A]/25 dark:border-[#60A5FA]/30'
-                        : ''
-                    }`}
-                  >
-                    <div className="flex items-baseline justify-between gap-2 text-xs">
-                      <div className="min-w-0 truncate">
-                        <span className="font-medium text-slate-800 dark:text-slate-200">
-                          {row.label}
-                        </span>
-                        <span className="ml-1.5 text-[10px] text-slate-500 dark:text-slate-400">
-                          ({row.source})
-                        </span>
-                      </div>
-                      <div className="flex items-baseline gap-2 shrink-0">
-                        <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
-                          {row.rankText}
-                        </span>
-                        <span className="font-mono text-xs font-semibold text-slate-950 dark:text-slate-50 tabular-nums">
-                          {row.display}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="mt-1 flex items-center gap-2">
-                      <div className="flex-1 h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-                        <div
-                          className={`h-full rounded-full transition-all duration-300 ${
-                            isActiveMetric
-                              ? 'bg-[#1E3A8A] dark:bg-[#60A5FA]'
-                              : 'bg-slate-500 dark:bg-slate-400'
-                          }`}
-                          style={{
-                            width: `${Math.max(row.pct > 0 ? 4 : 0, Math.round(row.pct))}%`,
-                          }}
-                        />
-                      </div>
-                      <span className="text-[10px] text-slate-500 dark:text-slate-400 shrink-0">
-                        {row.contextText}
-                      </span>
-                    </div>
+        <AnimatePresence mode="wait">
+          {focusedState ? (
+            <motion.div
+              key={`focused-${focusedState.id}`}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              className="bg-[#F8FAFC] dark:bg-[#162033] border border-slate-200 dark:border-slate-700/80 rounded-lg p-3.5 space-y-3"
+            >
+              {/* Focused Header */}
+              <div className="flex flex-wrap items-start justify-between gap-2 pb-2.5 border-b border-slate-200/80 dark:border-slate-700/70">
+                <div className="min-w-0">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#1E3A8A] dark:text-[#60A5FA] font-semibold">
+                    Local Development Breakdown · {focusedState.region}
                   </div>
-                );
-              })}
-            </div>
+                  <div className="text-sm font-semibold text-slate-950 dark:text-slate-50 mt-0.5">
+                    {focusedState.name}
+                  </div>
+                </div>
 
-            {/* Key Focus Narrative */}
-            <div className="pt-2 border-t border-slate-200/80 dark:border-slate-700/70 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-              <span className="font-semibold text-slate-900 dark:text-slate-100">
-                Key Focus:{' '}
-              </span>
-              {focusedState.keyFocus}{' '}
-              <span className="text-slate-400 dark:text-slate-500">
-                ({focusedState.officialNote})
-              </span>
-            </div>
-          </div>
-        ) : (
-          inspectedState && (
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F8FAFC] dark:bg-[#162033] px-3.5 py-2.5 rounded-lg border border-slate-200/80 dark:border-slate-700/70">
-              <div className="min-w-0">
-                <div className="text-xs font-semibold text-slate-950 dark:text-slate-50">
-                  {inspectedState.name}{' '}
-                  <span className="font-normal text-slate-500 dark:text-slate-400">
-                    · {inspectedState.region}
-                  </span>
-                </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                  Click any state to zoom in · {inspectedState.officialNote}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onChangeClickTarget(
+                        clickTarget === 'primary' ? 'compare' : 'primary'
+                      )
+                    }
+                    className="px-2 py-1 text-[11px] font-medium rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0F172A] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  >
+                    {clickTarget === 'primary'
+                      ? 'Next click: Compare'
+                      : 'Next click: Primary'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleResetView}
+                    className="px-2 py-1 text-[11px] font-semibold rounded bg-slate-900 dark:bg-slate-200 text-white dark:text-slate-900 hover:opacity-90 transition-opacity cursor-pointer"
+                  >
+                    Zoom Out
+                  </button>
                 </div>
               </div>
-              <div className="font-mono text-sm font-semibold text-[#1E3A8A] dark:text-[#60A5FA] tabular-nums shrink-0">
-                {formatMetricValue(inspectedState, metric)}
+
+              {/* 5-Metric Local Breakdown Bars with GPU scaleX */}
+              <div className="space-y-2">
+                {focusedBreakdownRows.map((row, idx) => {
+                  const isActiveMetric = row.key === metric;
+                  const scaleRatio =
+                    row.pct > 0 ? Math.max(0.04, Math.min(1, row.pct / 100)) : 0;
+                  return (
+                    <div
+                      key={row.key}
+                      className={`rounded-md px-2.5 py-1.5 transition-colors ${
+                        isActiveMetric
+                          ? 'bg-white dark:bg-[#0F172A] border border-[#1E3A8A]/25 dark:border-[#60A5FA]/30'
+                          : ''
+                      }`}
+                    >
+                      <div className="flex items-baseline justify-between gap-2 text-xs">
+                        <div className="min-w-0 truncate">
+                          <span className="font-medium text-slate-800 dark:text-slate-200">
+                            {row.label}
+                          </span>
+                          <span className="ml-1.5 text-[10px] text-slate-500 dark:text-slate-400">
+                            ({row.source})
+                          </span>
+                        </div>
+                        <div className="flex items-baseline gap-2 shrink-0">
+                          <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
+                            {row.rankText}
+                          </span>
+                          <span className="font-mono text-xs font-semibold text-slate-950 dark:text-slate-50 tabular-nums">
+                            {row.display}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="mt-1 flex items-center gap-2">
+                        <div className="flex-1 h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                          <motion.div
+                            initial={{ scaleX: 0 }}
+                            animate={{ scaleX: scaleRatio }}
+                            transition={{
+                              type: 'spring',
+                              stiffness: 260,
+                              damping: 28,
+                              delay: idx * 0.035,
+                            }}
+                            style={{ transformOrigin: 'left center' }}
+                            className={`h-full w-full rounded-full ${
+                              isActiveMetric
+                                ? 'bg-[#1E3A8A] dark:bg-[#60A5FA]'
+                                : 'bg-slate-500 dark:bg-slate-400'
+                            }`}
+                          />
+                        </div>
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400 shrink-0">
+                          {row.contextText}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            </div>
-          )
-        )}
+
+              {/* Key Focus Narrative */}
+              <div className="pt-2 border-t border-slate-200/80 dark:border-slate-700/70 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                <span className="font-semibold text-slate-900 dark:text-slate-100">
+                  Key Focus:{' '}
+                </span>
+                {focusedState.keyFocus}{' '}
+                <span className="text-slate-400 dark:text-slate-500">
+                  ({focusedState.officialNote})
+                </span>
+              </div>
+            </motion.div>
+          ) : (
+            inspectedState && (
+              <motion.div
+                key={`inspect-${inspectedState.id}`}
+                initial={{ opacity: 0.55 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0.4 }}
+                transition={{ duration: 0.14 }}
+                className="flex flex-wrap items-center justify-between gap-2 bg-[#F8FAFC] dark:bg-[#162033] px-3.5 py-2.5 rounded-lg border border-slate-200/80 dark:border-slate-700/70"
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-slate-950 dark:text-slate-50">
+                    {inspectedState.name}{' '}
+                    <span className="font-normal text-slate-500 dark:text-slate-400">
+                      · {inspectedState.region}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                    Click any state to zoom in · {inspectedState.officialNote}
+                  </div>
+                </div>
+                <div className="font-mono text-sm font-semibold text-[#1E3A8A] dark:text-[#60A5FA] tabular-nums shrink-0">
+                  {formatMetricValue(inspectedState, metric)}
+                </div>
+              </motion.div>
+            )
+          )}
+        </AnimatePresence>
 
         {/* 5-step Choropleth Scale Legend */}
         <div>
