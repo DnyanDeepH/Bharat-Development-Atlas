@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { BarChart3, Globe } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -13,6 +14,8 @@ import {
 import { GLOBAL_PEER_BENCHMARKS } from '../data/citizenModulesData';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
+
+const GlobalPeersGlobe3D = lazy(() => import('./GlobalPeersGlobe3D'));
 
 type PeerMetricKey =
   | 'realGdpGrowthPct'
@@ -72,6 +75,8 @@ export default function GlobalPeersSection() {
   const { t } = useLanguage();
   const { isDark } = useTheme();
   const [metric, setMetric] = useState<PeerMetricKey>('realGdpGrowthPct');
+  const [viewMode, setViewMode] = useState<'chart' | 'globe'>('chart');
+  const [selectedId, setSelectedId] = useState<string>('india');
 
   const meta = METRIC_META[metric];
 
@@ -137,8 +142,77 @@ export default function GlobalPeersSection() {
           </div>
         </div>
 
-        {/* Main Grid: Chart (6 cols) + Balanced Comparative Reading (6 cols) */}
-        <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+        {/* View Switcher Row */}
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+          <div
+            role="tablist"
+            aria-label="Global Peers view mode"
+            className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg"
+          >
+            {(
+              [
+                { id: 'chart', label: 'Bar Chart & Table', Icon: BarChart3 },
+                { id: 'globe', label: '3D Globe & ISRO', Icon: Globe },
+              ] as const
+            ).map(({ id, label, Icon }) => {
+              const active = viewMode === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setViewMode(id)}
+                  className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    active
+                      ? 'text-slate-950 dark:text-slate-50 font-semibold'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="global-peers-view-mode"
+                      transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                      className="absolute inset-0 bg-white dark:bg-slate-700 rounded-md shadow-xs"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <Icon className="w-3.5 h-3.5 relative z-10" aria-hidden="true" />
+                  <span className="relative z-10">{label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {viewMode === 'globe' && (
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              Drag to orbit · Scroll to zoom · Click any beacon to focus
+            </span>
+          )}
+        </div>
+
+        {viewMode === 'globe' ? (
+          <div className="mt-5">
+            <Suspense
+              fallback={
+                <div className="h-[460px] sm:h-[520px] rounded-xl border border-slate-200 dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1120] flex flex-col items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                  <Globe className="w-6 h-6 text-[#1E3A8A] dark:text-[#60A5FA]" aria-hidden="true" />
+                  <span>Loading 3D Earth & ISRO orbit engine…</span>
+                </div>
+              }
+            >
+              <GlobalPeersGlobe3D
+                metric={metric}
+                metricMeta={meta}
+                selectedId={selectedId}
+                onSelectEconomy={setSelectedId}
+                isDark={isDark}
+              />
+            </Suspense>
+          </div>
+        ) : (
+        /* Main Grid: Chart (6 cols) + Balanced Comparative Reading (6 cols) */
+        <div className="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
           <div className="lg:col-span-6 bg-[#F8FAFC] dark:bg-[#162033] border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 flex flex-col justify-between">
             <div>
               <div className="flex items-baseline justify-between gap-2 mb-5">
@@ -288,6 +362,7 @@ export default function GlobalPeersSection() {
             </div>
           </div>
         </div>
+        )}
       </div>
     </section>
   );

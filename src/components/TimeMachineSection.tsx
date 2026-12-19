@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import { TIME_MACHINE_YEARS } from '../data/interactiveModulesData';
+
+const TimeMachineRaceChart = lazy(() => import('./TimeMachineRaceChart'));
 
 interface GaugeDef {
   id: string;
@@ -434,6 +436,17 @@ export default function TimeMachineSection() {
           </AnimatePresence>
         </div>
       </motion.div>
+
+      {/* Animated ECharts Racing Bar Chart */}
+      <Suspense
+        fallback={
+          <div className="mt-6 h-[390px] bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
+            Loading animated racing bar chart…
+          </div>
+        }
+      >
+        <TimeMachineRaceChart yearIndex={yearIndex} isPlaying={isPlaying} />
+      </Suspense>
 
       {/* 7 Live Synchronized National Gauges with Staggered Entry & GPU scaleX Bars */}
       <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">

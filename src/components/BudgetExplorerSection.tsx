@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Bar,
@@ -17,6 +17,8 @@ import {
 } from '../data/extendedModulesData';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
+
+const BudgetSankeyChart = lazy(() => import('./BudgetSankeyChart'));
 
 const TAX_PRESETS = [50000, 100000, 250000, 500000];
 
@@ -54,7 +56,7 @@ export default function BudgetExplorerSection() {
   return (
     <section
       id="budget-explorer"
-      className="py-14 lg:py-20 bg-white dark:bg-[#111827] border-t border-b border-slate-200 dark:border-slate-800"
+      className="py-12 sm:py-14 lg:py-20 bg-white dark:bg-[#111827] border-t border-b border-slate-200 dark:border-slate-800"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-slate-200 dark:border-slate-800">
@@ -149,6 +151,59 @@ export default function BudgetExplorerSection() {
             </div>
           </div>
         </div>
+
+        {/* Full-width Interactive Sankey Flow Diagram */}
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+          className="mt-8 bg-[#F8FAFC] dark:bg-[#162033] border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-6"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-4">
+            <div>
+              <h3 className="text-sm sm:text-base font-semibold text-slate-950 dark:text-slate-50">
+                Union Budget Money Flow (Sankey Diagram · {budget.label})
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Hover any ribbon to isolate connected flows, or click a source/allocation node to inspect its official context below.
+              </p>
+            </div>
+            <div className="flex items-center gap-4 text-[11px] font-medium text-slate-500 dark:text-slate-400 shrink-0">
+              <span>Left: Revenue (100p)</span>
+              <span>Right: Spending (100p)</span>
+            </div>
+          </div>
+
+          <Suspense
+            fallback={
+              <div className="w-full h-[360px] sm:h-[420px] lg:h-[450px] flex items-center justify-center text-xs text-slate-500 dark:text-slate-400 bg-white/60 dark:bg-[#111827]/60 rounded-lg border border-dashed border-slate-200 dark:border-slate-700">
+                Loading interactive budget flow…
+              </div>
+            }
+          >
+            <BudgetSankeyChart
+              budget={budget}
+              selectedLabel={activeSlice.label}
+              onSelectSlice={(flow, label) => {
+                setActiveFlow(flow);
+                setSelectedSliceLabel(label);
+              }}
+            />
+          </Suspense>
+
+          <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-700/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+            <span>
+              Selected:{' '}
+              <strong className="text-slate-900 dark:text-slate-100">
+                {activeSlice.label}
+              </strong>{' '}
+              — {activeSlice.paise}p per ₹1 (~₹
+              {((activeSlice.paise / 100) * budget.totalExpenditureLakhCr).toFixed(2)}{' '}
+              Lakh Cr)
+            </span>
+            <span>Source: {budget.source}</span>
+          </div>
+        </motion.div>
 
         {/* Row 1: Rupee Comes From / Goes To + Personal Tax Rupee Breakdown */}
         <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
