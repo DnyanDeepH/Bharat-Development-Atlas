@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { Box } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -17,6 +18,8 @@ import {
 import { useLanguage } from '../i18n/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import IndiaChoroplethMap, { type MapMetricKey } from './IndiaChoroplethMap';
+
+const Bharat3DMapModal = lazy(() => import('./Bharat3DMapModal'));
 
 const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 const TAB_SPRING = { type: 'spring' as const, stiffness: 440, damping: 34 };
@@ -52,6 +55,7 @@ export default function StateExplorerSection({
   const [clickTarget, setClickTarget] = useState<'primary' | 'compare'>(
     'primary'
   );
+  const [show3DModal, setShow3DModal] = useState<boolean>(false);
 
   useEffect(() => {
     if (initialStateId && STATE_PROFILES.some((s) => s.id === initialStateId)) {
@@ -243,13 +247,43 @@ export default function StateExplorerSection({
           })}
         </div>
 
-        <div className="text-xs text-slate-500 dark:text-slate-400">
-          Active layer source:{' '}
-          <span className="font-medium text-slate-700 dark:text-slate-200">
-            {metricMeta[chartMetric].source} ({metricMeta[chartMetric].unit})
-          </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="text-xs text-slate-500 dark:text-slate-400">
+            Active layer source:{' '}
+            <span className="font-medium text-slate-700 dark:text-slate-200">
+              {metricMeta[chartMetric].source} ({metricMeta[chartMetric].unit})
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShow3DModal(true)}
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#1E3A8A] dark:bg-[#2563EB] text-white hover:bg-[#172E6E] dark:hover:bg-[#1D4ED8] transition-colors whitespace-nowrap cursor-pointer shadow-xs"
+          >
+            <Box className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>3D Extruded Map &amp; Orbit</span>
+          </button>
         </div>
       </motion.div>
+
+      {show3DModal && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 bg-[#050914]/95 flex flex-col items-center justify-center gap-3 text-slate-200 text-xs">
+              <Box className="w-7 h-7 text-[#60A5FA]" aria-hidden="true" />
+              <span>Loading 3D Bharat Map &amp; React Three Fiber engine…</span>
+            </div>
+          }
+        >
+          <Bharat3DMapModal
+            initialViewMode="atlas"
+            initialMetric={chartMetric}
+            initialStateId={primaryState.id}
+            onSelectState={handleMapSelect}
+            onClose={() => setShow3DModal(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Row 1: Interactive India Choropleth Map (6 cols) + Side-by-Side State Comparator (6 cols) */}
       <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">

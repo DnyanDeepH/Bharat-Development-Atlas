@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { Orbit } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -17,12 +18,15 @@ import {
 import { useLanguage } from '../i18n/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 
+const Bharat3DMapModal = lazy(() => import('./Bharat3DMapModal'));
+
 export default function DefenceSpaceSection() {
   const { t } = useLanguage();
   const { isDark } = useTheme();
   const [defenceMetric, setDefenceMetric] = useState<'exports' | 'production'>(
     'exports'
   );
+  const [showOrbitalModal, setShowOrbitalModal] = useState<boolean>(false);
 
   return (
     <section
@@ -254,8 +258,18 @@ export default function DefenceSpaceSection() {
         {/* ISRO Missions Ledger (5 cols) */}
         <div className="lg:col-span-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 flex flex-col justify-between">
           <div>
-            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-4">
-              ISRO &amp; Bharat Space Roadmap
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                ISRO &amp; Bharat Space Roadmap
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowOrbitalModal(true)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/40 hover:bg-amber-500/25 transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Orbit className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>3D Orbital View</span>
+              </button>
             </div>
 
             <div className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -282,6 +296,23 @@ export default function DefenceSpaceSection() {
           </div>
         </div>
       </div>
+
+      {showOrbitalModal && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 bg-[#050914]/95 flex flex-col items-center justify-center gap-3 text-slate-200 text-xs">
+              <Orbit className="w-7 h-7 text-amber-400" aria-hidden="true" />
+              <span>Loading ISRO 3D Orbital Satellite View…</span>
+            </div>
+          }
+        >
+          <Bharat3DMapModal
+            initialViewMode="orbital"
+            initialStateId="andhra-pradesh"
+            onClose={() => setShowOrbitalModal(false)}
+          />
+        </Suspense>
+      )}
     </section>
   );
 }
