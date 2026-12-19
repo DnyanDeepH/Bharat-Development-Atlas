@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   Check,
   ChevronDown,
+  Compass,
   Download,
   Globe,
   Menu,
@@ -68,8 +70,8 @@ export default function Header({
     };
   }, [langOpen]);
 
-  // Unified 7-workspace navigation — single navbar, zero duplicate bars
-  const navLinks: { label: string; view: WorkspaceView }[] = [
+  // Used only inside the mobile/tablet drawer (<lg) where the desktop sidebar is hidden
+  const mobileWorkspaceLinks: { label: string; view: WorkspaceView }[] = [
     { label: t.nav.overview, view: 'overview' },
     { label: t.workspace.policyNews, view: 'policy-news' },
     { label: t.nav.indicators, view: 'indicators' },
@@ -78,6 +80,11 @@ export default function Header({
     { label: t.nav.defenceRoadmap, view: 'defence-roadmap' },
     { label: t.nav.fiscalSources, view: 'fiscal-sources' },
   ];
+
+  const activeWorkspaceLabel =
+    activeView === 'overview'
+      ? t.nav.overview
+      : mobileWorkspaceLinks.find((l) => l.view === activeView)?.label ?? '';
 
   const currentLangOption =
     LANGUAGE_OPTIONS.find((opt) => opt.code === language) ??
@@ -98,59 +105,85 @@ export default function Header({
       <header
         className={`pointer-events-auto max-w-7xl mx-auto rounded-2xl border backdrop-blur-xl backdrop-saturate-150 transition-[background-color,box-shadow,border-color] duration-200 ${
           isScrolled
-            ? 'bg-white/84 dark:bg-[#0F172A]/84 border-slate-200/85 dark:border-slate-700/75 shadow-[0_12px_36px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_14px_40px_rgba(0,0,0,0.52),inset_0_1px_0_rgba(255,255,255,0.1)]'
-            : 'bg-white/72 dark:bg-[#0F172A]/70 border-white/70 dark:border-slate-700/55 shadow-[0_8px_28px_rgba(15,23,42,0.07),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.38),inset_0_1px_0_rgba(255,255,255,0.08)]'
+            ? 'bg-white/86 dark:bg-[#0F172A]/86 border-slate-200/85 dark:border-slate-700/75 shadow-[0_12px_36px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_14px_40px_rgba(0,0,0,0.52),inset_0_1px_0_rgba(255,255,255,0.1)]'
+            : 'bg-white/76 dark:bg-[#0F172A]/74 border-white/75 dark:border-slate-700/55 shadow-[0_8px_28px_rgba(15,23,42,0.07),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.38),inset_0_1px_0_rgba(255,255,255,0.08)]'
         }`}
       >
-        <div className="px-3 sm:px-5 h-14 flex items-center justify-between gap-2 sm:gap-4">
-          {/* Zone 1: Single-line Brand Wordmark (safe truncate on ultra-narrow screens) */}
-          <a
-            href="#top"
-            onClick={(e) => handleLinkClick(e, 'overview')}
-            className="font-serif text-[15px] sm:text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap truncate min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA] rounded"
-          >
-            {t.brand}
-          </a>
+        <div className="px-3 sm:px-4 h-14 flex items-center justify-between gap-2.5 sm:gap-4">
+          {/* Zone 1: Brand Emblem + Wordmark + Clean Overview Context */}
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 shrink-0">
+            <a
+              href="#top"
+              onClick={(e) => handleLinkClick(e, 'overview')}
+              className="inline-flex items-center gap-2.5 min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA]"
+            >
+              <span
+                aria-hidden="true"
+                className="w-8 h-8 rounded-xl bg-[#1E3A8A] dark:bg-[#2563EB] text-white flex items-center justify-center shrink-0 shadow-xs"
+              >
+                <Compass className="w-4 h-4" />
+              </span>
+              <span className="font-serif text-[15px] sm:text-[17px] font-semibold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap truncate">
+                {t.brand}
+              </span>
+            </a>
 
-          {/* Zone 2: Single Unified Navigation Bar (all 7 workspaces on desktop) */}
-          <nav
-            aria-label="Primary navigation"
-            className="hidden xl:flex items-center gap-4 2xl:gap-5 text-xs 2xl:text-[13px] font-medium"
-          >
-            {navLinks.map((link) => {
-              const isActive = activeView === link.view;
-              return (
-                <a
-                  key={link.view}
-                  href={`#${link.view}`}
-                  aria-current={isActive ? 'page' : undefined}
-                  onClick={(e) => handleLinkClick(e, link.view)}
-                  className={`py-1.5 border-b-2 transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA] rounded-xs ${
-                    isActive
-                      ? 'text-[#1E3A8A] dark:text-[#60A5FA] border-[#1E3A8A] dark:border-[#60A5FA] font-semibold'
-                      : 'text-slate-600 dark:text-slate-300 border-transparent hover:text-slate-950 dark:hover:text-white hover:border-slate-300 dark:hover:border-slate-600'
-                  }`}
+            {activeView !== 'overview' ? (
+              <div className="hidden lg:flex items-center gap-2 pl-2.5 border-l border-slate-200 dark:border-slate-700/80">
+                <button
+                  type="button"
+                  onClick={() => onNavigateView('overview')}
+                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-[#1E3A8A] dark:hover:text-[#60A5FA] hover:bg-slate-100/80 dark:hover:bg-slate-800/80 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  {link.label}
-                </a>
-              );
-            })}
-          </nav>
+                  <ArrowLeft className="w-3 h-3" aria-hidden="true" />
+                  <span>{t.nav.overview}</span>
+                </button>
+                <span aria-hidden="true" className="text-slate-300 dark:text-slate-600 text-xs">
+                  /
+                </span>
+                <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap max-w-[160px] truncate">
+                  {activeWorkspaceLabel}
+                </span>
+              </div>
+            ) : (
+              <span className="hidden lg:inline-flex items-center pl-2.5 border-l border-slate-200 dark:border-slate-700/80 text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                {t.nav.overview}
+              </span>
+            )}
+          </div>
 
-          {/* Zone 3: Search (Ctrl+K) + Language Selector (sm+) + Theme Toggle + Export CSV + Menu */}
+          {/* Zone 2: Clean Command Search Trigger (replaces duplicate workspace tabs) */}
+          <button
+            type="button"
+            onClick={onOpenSearch}
+            aria-label="Open global instant search (Ctrl+K)"
+            className="hidden md:flex items-center justify-between gap-3 flex-1 max-w-md h-9 px-3 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-100/75 dark:bg-slate-800/65 hover:bg-white dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 text-xs text-slate-500 dark:text-slate-400 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA]"
+          >
+            <span className="inline-flex items-center gap-2 min-w-0 truncate">
+              <Search className="w-3.5 h-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+              <span className="truncate">
+                Search states, schemes, laws, indicators…
+              </span>
+            </span>
+            <kbd className="hidden xl:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-semibold text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded shrink-0">
+              Ctrl K
+            </kbd>
+          </button>
+
+          {/* Zone 3: Utilities — Mobile Search + Language + Theme + Install + Export CSV + Mobile Drawer */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {/* Global Search Trigger */}
+            {/* Mobile Search Icon (<md) */}
             <button
               type="button"
               onClick={onOpenSearch}
               aria-label="Open global instant search (Ctrl+K)"
               title="Search states, schemes, laws, indicators (Ctrl+K)"
-              className="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/65 dark:bg-slate-800/65 hover:bg-white dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition-colors duration-150 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA]"
+              className="md:hidden inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/65 dark:bg-slate-800/65 hover:bg-white dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition-colors duration-150 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA]"
             >
               <Search className="w-4 h-4" aria-hidden="true" />
             </button>
 
-            {/* Compact Language Selector Dropdown inside Main Navbar (sm+ to keep <640px mobile clean) */}
+            {/* Compact Language Selector Dropdown */}
             <div ref={langMenuRef} className="relative hidden sm:block">
               <button
                 type="button"
@@ -250,7 +283,7 @@ export default function Header({
               <span>{t.actions.exportCsv}</span>
             </button>
 
-            {/* Mobile & Tablet Navigation Drawer Toggle */}
+            {/* Mobile & Tablet Workspace Menu Toggle (<lg, where sidebar is hidden) */}
             <button
               type="button"
               onClick={() => {
@@ -259,9 +292,9 @@ export default function Header({
               }}
               aria-expanded={mobileOpen}
               aria-label={
-                mobileOpen ? 'Close navigation menu' : 'Open navigation menu'
+                mobileOpen ? 'Close workspace menu' : 'Open workspace menu'
               }
-              className="xl:hidden inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10 transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A]"
+              className="lg:hidden inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10 transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A]"
             >
               {mobileOpen ? (
                 <X className="w-5 h-5" aria-hidden="true" />
@@ -272,14 +305,14 @@ export default function Header({
           </div>
         </div>
 
-        {/* Mobile / Tablet Floating Glass Drawer */}
+        {/* Mobile / Tablet Floating Glass Drawer (<lg) */}
         {mobileOpen && (
-          <div className="xl:hidden border-t border-slate-200/70 dark:border-slate-700/70 px-4 py-3.5 space-y-3 rounded-b-2xl bg-white/90 dark:bg-[#0F172A]/92 backdrop-blur-xl">
+          <div className="lg:hidden border-t border-slate-200/70 dark:border-slate-700/70 px-4 py-3.5 space-y-3 rounded-b-2xl bg-white/94 dark:bg-[#0F172A]/94 backdrop-blur-xl">
             <nav
-              aria-label="Mobile navigation"
-              className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-1"
+              aria-label="Workspace navigation"
+              className="grid grid-cols-1 sm:grid-cols-2 gap-1"
             >
-              {navLinks.map((link) => {
+              {mobileWorkspaceLinks.map((link) => {
                 const isActive = activeView === link.view;
                 return (
                   <a

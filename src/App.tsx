@@ -620,27 +620,32 @@ function AtlasContent() {
 
       {/* Top padding leaves clean breathing room for the floating glassmorphism navbar */}
       <main className="flex-1 pt-20 sm:pt-[84px]">
-        {activeView === 'overview' ? (
-          <>
-            <HeroSection onNavigateView={handleNavigateView} />
-            <OverviewHub
-              onNavigateView={handleNavigateView}
-              onOpen3DModal={handleOpen3DModal}
-            />
-          </>
-        ) : (
-          <div className="flex min-h-[calc(100vh-84px)]">
-            <WorkspaceSidebar
-              activeView={activeView}
-              activeSubModuleId={currentSubModule ?? DEFAULT_SUBMODULES[activeView]}
-              workspaces={SIDEBAR_WORKSPACES}
-              collapsed={sidebarCollapsed}
-              onToggleCollapse={handleToggleSidebar}
-              onNavigateView={handleNavigateView}
-              onSelectSubModule={handleSelectSubModule}
-            />
+        <div className="flex min-h-[calc(100vh-84px)]">
+          <WorkspaceSidebar
+            activeView={activeView}
+            activeSubModuleId={
+              activeView === 'overview'
+                ? ''
+                : currentSubModule ?? DEFAULT_SUBMODULES[activeView]
+            }
+            workspaces={SIDEBAR_WORKSPACES}
+            collapsed={sidebarCollapsed}
+            onToggleCollapse={handleToggleSidebar}
+            onNavigateView={handleNavigateView}
+            onSelectSubModule={handleSelectSubModule}
+          />
 
-            <div className="flex-1 min-w-0 flex flex-col">
+          <div className="flex-1 min-w-0 flex flex-col">
+            {activeView === 'overview' ? (
+              <>
+                <HeroSection onNavigateView={handleNavigateView} />
+                <OverviewHub
+                  onNavigateView={handleNavigateView}
+                  onOpen3DModal={handleOpen3DModal}
+                />
+              </>
+            ) : (
+              <>
               {/* Contextual Breadcrumb & Mobile/Tablet Sub-Module Switcher */}
               <div className="bg-white dark:bg-[#111827] border-b border-slate-200 dark:border-slate-800">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -821,9 +826,10 @@ function AtlasContent() {
                 )}
               </div>
             </div>
-            </div>
+              </>
+            )}
           </div>
-        )}
+        </div>
       </main>
 
       <Footer onExportCsv={handleExportCsv} />
