@@ -26,7 +26,9 @@ export default function Footer({ onExportCsv }: FooterProps) {
               presented alongside independent institutional reviews from PRS
               Legislative Research, CAG, ILO, IMF, UNDP, and the World Bank.
               Provisional estimates are subject to official revision by
-              statistical agencies.
+              statistical agencies. Live capital market, FX, and commodity
+              figures shown in Financial &amp; Economic Pulse may be delayed and
+              fall back to cached snapshots if upstream feeds are unavailable.
             </p>
           </div>
 

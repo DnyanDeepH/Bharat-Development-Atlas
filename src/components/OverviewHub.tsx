@@ -208,7 +208,7 @@ function WorkspaceIllustratedCard({
         </button>
 
         {/* Editorial Copy Body */}
-        <div className="p-5 sm:p-6">
+        <div className="p-4 sm:p-6">
           <div className="flex items-baseline justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
             <span className="font-mono font-medium">Section {card.index}</span>
             <span className="font-mono font-semibold text-[#1E3A8A] dark:text-[#60A5FA] tabular-nums">
@@ -237,7 +237,7 @@ function WorkspaceIllustratedCard({
       </div>
 
       {/* Footer Quick Jumps + Attribution */}
-      <div className="px-5 sm:px-6 pb-5 sm:pb-6 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+      <div className="px-4 sm:px-6 pb-4 sm:pb-6 pt-3.5 sm:pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {card.quickJumps.map((jump) => (
             <button
@@ -335,7 +335,7 @@ export default function OverviewHub({
   return (
     <section
       aria-labelledby="overview-hub-heading"
-      className="py-12 lg:py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
+      className="py-8 sm:py-12 lg:py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
     >
       <motion.div
         initial={{ opacity: 0, y: 14 }}

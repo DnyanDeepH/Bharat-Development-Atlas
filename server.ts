@@ -877,6 +877,295 @@ async function startServer() {
     }
   });
 
+  // ---------------------------------------------------------------------------
+  // Live Financial & Economic Pulse Proxy (/api/pulse)
+  // Allowlisted public endpoints only — zero user-supplied URL fetching.
+  // ---------------------------------------------------------------------------
+  type PulseRange = '1D' | '1W' | '1M' | '1Y';
+
+  interface PulsePoint {
+    label: string;
+    value: number;
+  }
+
+  interface LiveQuoteResult {
+    id: string;
+    symbol: string;
+    value: number;
+    change: number;
+    changePct: number;
+    isLive: boolean;
+    source: string;
+    sparkline: PulsePoint[];
+    updatedAt: string;
+  }
+
+  interface PulseApiResponse {
+    range: PulseRange;
+    fetchedAt: string;
+    cached: boolean;
+    feedMode: 'live' | 'partial' | 'cached';
+    quotes: Record<string, LiveQuoteResult>;
+    providersActive: string[];
+  }
+
+  const ALLOWED_PULSE_RANGES = new Set<PulseRange>(['1D', '1W', '1M', '1Y']);
+  const pulseRangeParams: Record<PulseRange, { range: string; interval: string; ttlMs: number }> = {
+    '1D': { range: '1d', interval: '15m', ttlMs: 45_000 },
+    '1W': { range: '5d', interval: '1h', ttlMs: 120_000 },
+    '1M': { range: '1mo', interval: '1d', ttlMs: 180_000 },
+    '1Y': { range: '1y', interval: '1wk', ttlMs: 300_000 },
+  };
+  const pulseCache = new Map<PulseRange, { expiresAt: number; payload: Omit<PulseApiResponse, 'cached'> }>();
+
+  const YAHOO_PULSE_SYMBOLS: Array<{ id: string; symbol: string; source: string }> = [
+    { id: 'nifty50', symbol: '^NSEI', source: 'NSE / Yahoo Finance' },
+    { id: 'sensex', symbol: '^BSESN', source: 'BSE / Yahoo Finance' },
+    { id: 'niftybank', symbol: '^NSEBANK', source: 'NSE / Yahoo Finance' },
+    { id: 'indiavix', symbol: '^INDIAVIX', source: 'NSE / Yahoo Finance' },
+    { id: 'usdinr', symbol: 'INR=X', source: 'FX Spot / Yahoo Finance' },
+    { id: 'eurinr', symbol: 'EURINR=X', source: 'FX Spot / Yahoo Finance' },
+    { id: 'gbpinr', symbol: 'GBPINR=X', source: 'FX Spot / Yahoo Finance' },
+    { id: 'brent', symbol: 'BZ=F', source: 'ICE Brent / Yahoo Finance' },
+    { id: 'gold_usd', symbol: 'GC=F', source: 'COMEX Gold / Yahoo Finance' },
+  ];
+
+  function formatSparkLabel(unixSec: number, range: PulseRange): string {
+    const dt = new Date(unixSec * 1000);
+    if (Number.isNaN(dt.getTime())) return '';
+    if (range === '1D') {
+      return new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).format(dt);
+    }
+    if (range === '1Y') {
+      return new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        month: 'short',
+        year: '2-digit',
+      }).format(dt);
+    }
+    return new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: '2-digit',
+      month: 'short',
+    }).format(dt);
+  }
+
+  async function fetchYahooQuote(
+    id: string,
+    symbol: string,
+    source: string,
+    range: PulseRange
+  ): Promise<LiveQuoteResult | null> {
+    const cfg = pulseRangeParams[range];
+    const encodedSym = encodeURIComponent(symbol);
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodedSym}?range=${cfg.range}&interval=${cfg.interval}`;
+    try {
+      const resp = await fetch(url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; BharatDevelopmentAtlas/1.0)',
+          Accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(5500),
+      });
+      if (!resp.ok) return null;
+      const json = (await resp.json()) as {
+        chart?: {
+          result?: Array<{
+            meta?: {
+              regularMarketPrice?: number;
+              chartPreviousClose?: number;
+              previousClose?: number;
+              regularMarketTime?: number;
+            };
+            timestamp?: number[];
+            indicators?: {
+              quote?: Array<{ close?: Array<number | null> }>;
+            };
+          }>;
+        };
+      };
+      const result = json?.chart?.result?.[0];
+      if (!result?.meta) return null;
+      const price = Number(result.meta.regularMarketPrice);
+      if (!Number.isFinite(price) || price <= 0) return null;
+
+      const rawTs = Array.isArray(result.timestamp) ? result.timestamp : [];
+      const rawCloses = result.indicators?.quote?.[0]?.close ?? [];
+      const sparkline: PulsePoint[] = [];
+      for (let i = 0; i < Math.min(rawTs.length, rawCloses.length); i += 1) {
+        const val = rawCloses[i];
+        if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+          sparkline.push({
+            label: formatSparkLabel(rawTs[i], range),
+            value: Number(val.toFixed(2)),
+          });
+        }
+      }
+      // Downsample cleanly for fast compact sparklines
+      const maxPts = 28;
+      const compactSpark =
+        sparkline.length > maxPts
+          ? sparkline.filter((_, idx) => idx % Math.ceil(sparkline.length / maxPts) === 0 || idx === sparkline.length - 1)
+          : sparkline;
+
+      const refClose =
+        range === '1D'
+          ? Number(result.meta.previousClose ?? result.meta.chartPreviousClose ?? compactSpark[0]?.value ?? price)
+          : Number(compactSpark[0]?.value ?? result.meta.chartPreviousClose ?? price);
+      const safeRef = Number.isFinite(refClose) && refClose > 0 ? refClose : price;
+      const change = Number((price - safeRef).toFixed(2));
+      const changePct = Number(((change / safeRef) * 100).toFixed(2));
+      const marketTs = result.meta.regularMarketTime
+        ? new Date(result.meta.regularMarketTime * 1000).toISOString()
+        : new Date().toISOString();
+
+      return {
+        id,
+        symbol,
+        value: Number(price.toFixed(2)),
+        change,
+        changePct,
+        isLive: true,
+        source,
+        sparkline: compactSpark,
+        updatedAt: marketTs,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async function fetchFrankfurterFx(): Promise<Record<string, { value: number; date: string }>> {
+    try {
+      const [usdRes, eurRes, gbpRes] = await Promise.allSettled([
+        fetch('https://api.frankfurter.app/latest?from=USD&to=INR', { signal: AbortSignal.timeout(4500) }),
+        fetch('https://api.frankfurter.app/latest?from=EUR&to=INR', { signal: AbortSignal.timeout(4500) }),
+        fetch('https://api.frankfurter.app/latest?from=GBP&to=INR', { signal: AbortSignal.timeout(4500) }),
+      ]);
+      const out: Record<string, { value: number; date: string }> = {};
+      const parse = async (settled: PromiseSettledResult<globalThis.Response>, key: string) => {
+        if (settled.status !== 'fulfilled' || !settled.value.ok) return;
+        const body = (await settled.value.json()) as { rates?: { INR?: number }; date?: string };
+        const rate = Number(body?.rates?.INR);
+        if (Number.isFinite(rate) && rate > 0) {
+          out[key] = { value: Number(rate.toFixed(2)), date: body.date ?? new Date().toISOString().slice(0, 10) };
+        }
+      };
+      await Promise.all([parse(usdRes, 'usdinr'), parse(eurRes, 'eurinr'), parse(gbpRes, 'gbpinr')]);
+      return out;
+    } catch {
+      return {};
+    }
+  }
+
+  app.get('/api/pulse', async (req: Request, res: Response) => {
+    const rawRange =
+      typeof req.query.range === 'string' ? req.query.range.trim().toUpperCase() : '1M';
+    const range: PulseRange = ALLOWED_PULSE_RANGES.has(rawRange as PulseRange)
+      ? (rawRange as PulseRange)
+      : '1M';
+    const bypassCache = req.query.refresh === '1' || req.query.refresh === 'true';
+
+    if (!bypassCache) {
+      const cached = pulseCache.get(range);
+      if (cached && cached.expiresAt > Date.now()) {
+        res.json({ ...cached.payload, cached: true });
+        return;
+      }
+    }
+
+    const [yahooSettled, fxBackup] = await Promise.all([
+      Promise.allSettled(
+        YAHOO_PULSE_SYMBOLS.map((item) => fetchYahooQuote(item.id, item.symbol, item.source, range))
+      ),
+      fetchFrankfurterFx(),
+    ]);
+
+    const quotes: Record<string, LiveQuoteResult> = {};
+    const providers = new Set<string>();
+
+    for (const entry of yahooSettled) {
+      if (entry.status === 'fulfilled' && entry.value) {
+        quotes[entry.value.id] = entry.value;
+        providers.add('Yahoo Finance');
+      }
+    }
+
+    // Backfill FX pairs from Frankfurter (ECB reference rates) if Yahoo missed them
+    for (const fxKey of ['usdinr', 'eurinr', 'gbpinr'] as const) {
+      if (!quotes[fxKey] && fxBackup[fxKey]) {
+        const val = fxBackup[fxKey].value;
+        quotes[fxKey] = {
+          id: fxKey,
+          symbol: fxKey.toUpperCase(),
+          value: val,
+          change: 0,
+          changePct: 0,
+          isLive: true,
+          source: 'ECB / Frankfurter FX',
+          sparkline: [],
+          updatedAt: new Date(fxBackup[fxKey].date).toISOString(),
+        };
+        providers.add('ECB / Frankfurter FX');
+      }
+    }
+
+    // Convert COMEX Gold (USD/oz) into INR per 10g spot equivalent when available
+    if (quotes.gold_usd) {
+      const usdInr = quotes.usdinr?.value ?? 85.4;
+      const factor = (usdInr * 10) / 31.1034768;
+      const gold10gInr = Math.round(quotes.gold_usd.value * factor);
+      const prevGoldUsd = quotes.gold_usd.value - quotes.gold_usd.change;
+      const prevGoldInr = Math.round(prevGoldUsd * factor);
+      quotes.gold = {
+        id: 'gold',
+        symbol: 'GOLD/10g',
+        value: gold10gInr,
+        change: gold10gInr - prevGoldInr,
+        changePct: quotes.gold_usd.changePct,
+        isLive: true,
+        source: 'COMEX Gold (Spot Eq.)',
+        sparkline: quotes.gold_usd.sparkline.map((pt) => ({
+          label: pt.label,
+          value: Math.round(pt.value * factor),
+        })),
+        updatedAt: quotes.gold_usd.updatedAt,
+      };
+      delete quotes.gold_usd;
+    }
+
+    const expectedCount = 9; // 4 indices + 3 FX + Brent + Gold
+    const liveCount = Object.keys(quotes).length;
+    const feedMode: 'live' | 'partial' | 'cached' =
+      liveCount >= expectedCount - 1
+        ? 'live'
+        : liveCount > 0
+          ? 'partial'
+          : 'cached';
+
+    const payload: Omit<PulseApiResponse, 'cached'> = {
+      range,
+      fetchedAt: new Date().toISOString(),
+      feedMode,
+      quotes,
+      providersActive: Array.from(providers),
+    };
+
+    if (liveCount > 0) {
+      pulseCache.set(range, {
+        expiresAt: Date.now() + pulseRangeParams[range].ttlMs,
+        payload,
+      });
+    }
+
+    res.json({ ...payload, cached: false });
+  });
+
   const isProd = process.env.NODE_ENV === 'production';
 
   if (!isProd) {

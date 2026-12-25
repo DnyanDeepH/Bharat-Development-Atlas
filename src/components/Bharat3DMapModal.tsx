@@ -8,10 +8,12 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  Anchor,
   Check,
   ChevronLeft,
   ChevronRight,
   Download,
+  FileText,
   Grid3X3,
   Layers,
   Orbit,
@@ -21,6 +23,7 @@ import {
   RotateCcw,
   Route,
   Satellite,
+  Shield,
   Tag,
   X,
 } from 'lucide-react';
@@ -32,7 +35,9 @@ import { useTheme } from '../context/ThemeContext';
 import Bharat3DMapScene, {
   type Atlas3DMetricKey,
   type SceneViewMode,
+  type SelectedLandmark3D,
 } from './Bharat3DMapScene';
+import StateReportCardModal from './StateReportCardModal';
 
 export interface Bharat3DMapModalProps {
   initialViewMode?: SceneViewMode;
@@ -142,9 +147,17 @@ export default function Bharat3DMapModal({
   const [showCorridors, setShowCorridors] = useState<boolean>(
     initialShowCorridors ?? initialViewMode === 'atlas'
   );
+  const [showInfraHubs, setShowInfraHubs] = useState<boolean>(false);
+  const [showDefenceBases, setShowDefenceBases] = useState<boolean>(false);
   const [selectedCorridorId, setSelectedCorridorId] = useState<string | null>(null);
+  const [selectedLandmark, setSelectedLandmark] = useState<SelectedLandmark3D | null>(null);
   const [corridorFocusRequest, setCorridorFocusRequest] = useState<{
     id: string;
+    nonce: number;
+  } | null>(null);
+  const [nodeFocusRequest, setNodeFocusRequest] = useState<{
+    x: number;
+    z: number;
     nonce: number;
   } | null>(null);
   const [showLabels, setShowLabels] = useState<boolean>(false);
@@ -156,6 +169,7 @@ export default function Bharat3DMapModal({
   const [resetCounter, setResetCounter] = useState<number>(0);
   const [focusRequest, setFocusRequest] = useState<{ id: string; nonce: number } | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [showReportModal, setShowReportModal] = useState(false);
 
   const selectedProfile = useMemo(
     () => STATE_PROFILES.find((s) => s.id === selectedStateId) ?? STATE_PROFILES[0],
@@ -179,13 +193,19 @@ export default function Bharat3DMapModal({
     [hoveredStateId]
   );
 
-  // Escape closes modal, H toggles bottom dock; lock page scroll while mounted
+  // Escape closes report card first (if open), then modal; H toggles left dock; lock page scroll while mounted
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        if (showReportModal) {
+          setShowReportModal(false);
+        } else {
+          onClose();
+        }
+      }
       if (e.key.toLowerCase() === 'h' && !(e.target instanceof HTMLSelectElement) && !(e.target instanceof HTMLInputElement)) {
         setControlsOpen((prev) => !prev);
       }
@@ -195,7 +215,7 @@ export default function Bharat3DMapModal({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [onClose]);
+  }, [onClose, showReportModal]);
 
   const handleSelectState = (id: string, focus = false) => {
     setSelectedStateId(id);
@@ -250,7 +270,7 @@ export default function Bharat3DMapModal({
             <h2 className="text-sm sm:text-base font-serif font-semibold truncate">
               Bharat 3D Extruded Atlas &amp; Orbital View
             </h2>
-            <p className={`text-[11px] truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            <p className={`hidden sm:block text-[11px] truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               Official Survey-of-India geometry · All 28 States + 8 Union Territories · Cartosat-3, NavIC &amp; BAS
             </p>
           </div>
@@ -270,9 +290,23 @@ export default function Bharat3DMapModal({
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
+            onClick={() => setShowReportModal(true)}
+            aria-label={`Open printable report card for ${selectedProfile.name}`}
+            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+              isDark
+                ? 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
+                : 'bg-slate-50 border-slate-300 text-slate-800 hover:bg-slate-100'
+            }`}
+          >
+            <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">State Report</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handleSavePng}
             aria-label="Save 3D atlas snapshot as PNG"
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
               savedNotice
                 ? 'bg-emerald-600 border-emerald-600 text-white'
                 : isDark
@@ -322,14 +356,24 @@ export default function Bharat3DMapModal({
             showSatellites={showSatellites}
             showIsroLinks={showIsroLinks}
             showCorridors={showCorridors}
+            showInfraHubs={showInfraHubs}
+            showDefenceBases={showDefenceBases}
             selectedCorridorId={selectedCorridorId}
             onSelectCorridor={(id) => handleSelectCorridor(id, false)}
+            selectedLandmarkId={selectedLandmark?.item.id ?? null}
+            onSelectLandmark={(landmark) => {
+              setSelectedLandmark(landmark);
+              if (landmark) {
+                setSelectedCorridorId(null);
+              }
+            }}
             showLabels={showLabels}
             showGraticule={showGraticule}
             autoOrbit={autoOrbit}
             resetCounter={resetCounter}
             focusRequest={focusRequest}
             corridorFocusRequest={corridorFocusRequest}
+            nodeFocusRequest={nodeFocusRequest}
             captureRef={captureRef}
             isDark={isDark}
             isSoftwareGl={isSoftwareGl}
@@ -542,6 +586,50 @@ export default function Bharat3DMapModal({
                   </button>
                   <button
                     type="button"
+                    onClick={() => {
+                      setShowInfraHubs((v) => {
+                        if (v && selectedLandmark?.kind === 'infra') {
+                          setSelectedLandmark(null);
+                        }
+                        return !v;
+                      });
+                    }}
+                    title="Toggle major airports, seaports & renewable solar parks"
+                    className={`inline-flex items-center gap-1.5 px-2 py-1.5 text-[11px] font-medium rounded-md border cursor-pointer ${
+                      showInfraHubs
+                        ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                        : isDark
+                          ? 'border-slate-700 text-slate-400'
+                          : 'border-slate-200 text-slate-500'
+                    }`}
+                  >
+                    <Anchor className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <span>Hubs</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowDefenceBases((v) => {
+                        if (v && selectedLandmark?.kind === 'defence') {
+                          setSelectedLandmark(null);
+                        }
+                        return !v;
+                      });
+                    }}
+                    title="Toggle Defence commands, airbases & naval bases"
+                    className={`inline-flex items-center gap-1.5 px-2 py-1.5 text-[11px] font-medium rounded-md border cursor-pointer ${
+                      showDefenceBases
+                        ? 'border-rose-500 bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                        : isDark
+                          ? 'border-slate-700 text-slate-400'
+                          : 'border-slate-200 text-slate-500'
+                    }`}
+                  >
+                    <Shield className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <span>Defence</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setResetCounter((c) => c + 1)}
                     className={`col-span-2 inline-flex items-center justify-center gap-1.5 px-2 py-1.5 text-[11px] font-medium rounded-md border cursor-pointer ${
                       isDark
@@ -553,7 +641,124 @@ export default function Bharat3DMapModal({
                     <span>Reset View</span>
                   </button>
                 </div>
+
+                {(showInfraHubs || showDefenceBases) && (
+                  <div className="mt-2 flex flex-col gap-1 text-[10px]">
+                    {showInfraHubs && (
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-slate-500 dark:text-slate-400">
+                        <span className="inline-flex items-center gap-1">
+                          <span className="w-2 h-2 rounded-full bg-[#0284C7]" aria-hidden="true" />
+                          Airport
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <span className="w-2 h-2 rounded-full bg-[#059669]" aria-hidden="true" />
+                          Seaport
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <span className="w-2 h-2 rounded-full bg-[#F59E0B]" aria-hidden="true" />
+                          Solar
+                        </span>
+                      </div>
+                    )}
+                    {showDefenceBases && (
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-slate-500 dark:text-slate-400">
+                        <span className="inline-flex items-center gap-1">
+                          <span className="w-2 h-2 rounded-full bg-[#E11D48]" aria-hidden="true" />
+                          Cmd
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <span className="w-2 h-2 rounded-full bg-[#9333EA]" aria-hidden="true" />
+                          Airbase
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <span className="w-2 h-2 rounded-full bg-[#0891B2]" aria-hidden="true" />
+                          Naval
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
+
+              {/* Selected Strategic Landmark Card (Hub or Defence Base) */}
+              {selectedLandmark && (
+                <div
+                  className={`rounded-lg border p-2.5 text-[11px] leading-snug ${
+                    selectedLandmark.kind === 'defence'
+                      ? isDark
+                        ? 'bg-rose-950/35 border-rose-800/70 text-slate-200'
+                        : 'bg-rose-50/80 border-rose-200 text-slate-800'
+                      : isDark
+                        ? 'bg-emerald-950/35 border-emerald-800/70 text-slate-200'
+                        : 'bg-emerald-50/80 border-emerald-200 text-slate-800'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className={`text-[9px] font-mono uppercase tracking-wider font-semibold ${
+                        selectedLandmark.kind === 'defence'
+                          ? 'text-rose-600 dark:text-rose-300'
+                          : 'text-emerald-700 dark:text-emerald-300'
+                      }`}>
+                        {selectedLandmark.kind === 'defence'
+                          ? selectedLandmark.item.type === 'command'
+                            ? 'Tri-Service / Theatre Command'
+                            : selectedLandmark.item.type === 'airbase'
+                              ? 'Strategic Airbase'
+                              : 'Naval Base'
+                          : selectedLandmark.item.type === 'airport'
+                            ? 'Major Airport'
+                            : selectedLandmark.item.type === 'seaport'
+                              ? 'Major Seaport'
+                              : 'Renewable Solar Park'}
+                      </div>
+                      <div className="font-semibold text-xs mt-0.5 leading-tight">
+                        {selectedLandmark.item.name}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedLandmark(null)}
+                      aria-label="Clear selected landmark"
+                      className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer shrink-0"
+                    >
+                      <X className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                  <div className="mt-1 font-mono text-[10px] tabular-nums opacity-90">
+                    {selectedLandmark.item.spec}
+                  </div>
+                  <div className="mt-1 text-[10px] opacity-80">
+                    {selectedLandmark.item.role}
+                  </div>
+                  <div className="mt-2 flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setNodeFocusRequest({
+                          x: selectedLandmark.item.x,
+                          z: selectedLandmark.item.z,
+                          nonce: Date.now(),
+                        })
+                      }
+                      className={`px-2 py-1 text-[10px] font-semibold rounded border cursor-pointer ${
+                        isDark
+                          ? 'bg-slate-900 border-slate-600 text-slate-100 hover:bg-slate-800'
+                          : 'bg-white border-slate-300 text-slate-900 hover:bg-slate-100'
+                      }`}
+                    >
+                      Focus Camera
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectState(selectedLandmark.item.stateId, false)}
+                      className="px-2 py-1 text-[10px] font-semibold rounded bg-[#1E3A8A] text-white hover:bg-[#172E6E] cursor-pointer"
+                    >
+                      Select State
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Section 4: Mega Project 3D Corridor Vertical List */}
               {showCorridors && (
@@ -670,6 +875,15 @@ export default function Bharat3DMapModal({
                 <div className={`text-[11px] leading-snug ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                   {selectedProfile.keyFocus}
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowReportModal(true)}
+                  className="mt-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold rounded-md bg-[#1E3A8A] dark:bg-[#2563EB] text-white hover:bg-[#172E6E] dark:hover:bg-[#1D4ED8] transition-colors cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Open State Report (PNG/PDF)</span>
+                </button>
               </div>
             </div>
           )}
@@ -697,6 +911,13 @@ export default function Bharat3DMapModal({
           </button>
         </div>
       </div>
+
+      {showReportModal && (
+        <StateReportCardModal
+          stateId={selectedProfile.id}
+          onClose={() => setShowReportModal(false)}
+        />
+      )}
     </div>
   );
 }

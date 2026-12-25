@@ -114,18 +114,15 @@ export default function WorkspaceSidebar({
     }, 160);
   };
 
-  return (
-    <aside
-      aria-label="Workspace navigation sidebar"
-      onMouseEnter={handleRailEnter}
-      onMouseLeave={handleRailLeave}
-      className={`hidden lg:flex flex-col shrink-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] transition-[width,box-shadow] duration-250 ease-out sticky top-[84px] h-[calc(100vh-84px)] z-30 ${
-        isExpandedRail ? 'w-[256px]' : 'w-[64px]'
-      } ${collapsed && railHovered ? 'shadow-xl' : ''}`}
+  const railContent = (
+    <div
+      className={`h-full flex flex-col bg-white dark:bg-[#0F172A] border-r border-slate-200 dark:border-slate-800 ${
+        collapsed && railHovered ? 'shadow-2xl shadow-slate-950/15 dark:shadow-black/50' : ''
+      }`}
     >
       {/* Top Collapse / Pin Toggle Bar */}
       <div
-        className={`flex items-center border-b border-slate-200 dark:border-slate-800 px-3 py-3 ${
+        className={`flex items-center border-b border-slate-200 dark:border-slate-800 px-3 py-3 shrink-0 ${
           !isExpandedRail ? 'justify-center' : 'justify-between'
         }`}
       >
@@ -160,7 +157,13 @@ export default function WorkspaceSidebar({
         {/* Persistent Overview Landing Item */}
         <button
           type="button"
-          onClick={() => onNavigateView('overview')}
+          onClick={() => {
+            onNavigateView('overview');
+            if (collapsed) {
+              setRailHovered(false);
+              setHoveredGroupId(null);
+            }
+          }}
           title={!isExpandedRail ? 'Overview' : undefined}
           aria-label={!isExpandedRail ? 'Overview' : undefined}
           aria-current={activeView === 'overview' ? 'page' : undefined}
@@ -209,6 +212,10 @@ export default function WorkspaceSidebar({
                     onNavigateView(ws.id, ws.modules[0].id);
                   } else {
                     onNavigateView(ws.id);
+                  }
+                  if (collapsed) {
+                    setRailHovered(false);
+                    setHoveredGroupId(null);
                   }
                 }}
                 title={!isExpandedRail ? ws.shortTitle : undefined}
@@ -266,6 +273,10 @@ export default function WorkspaceSidebar({
                               } else {
                                 onNavigateView(ws.id, mod.id);
                               }
+                              if (collapsed) {
+                                setRailHovered(false);
+                                setHoveredGroupId(null);
+                              }
                             }}
                             className={`relative w-full text-left px-2.5 py-1.5 rounded-md text-[11.5px] transition-colors cursor-pointer whitespace-nowrap truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] dark:focus-visible:ring-[#60A5FA] ${
                               isModActive
@@ -288,10 +299,35 @@ export default function WorkspaceSidebar({
 
       {/* Bottom Compact Counter */}
       {isExpandedRail && (
-        <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
+        <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
           6 workspaces · {workspaces.reduce((s, w) => s + w.modules.length, 0)} modules
         </div>
       )}
+    </div>
+  );
+
+  // When unpinned (collapsed), reserve a stable 64px slot so page content NEVER shifts horizontally
+  // while the hovered drawer glides smoothly over the canvas edge.
+  return (
+    <aside
+      aria-label="Workspace navigation sidebar"
+      onMouseEnter={handleRailEnter}
+      onMouseLeave={handleRailLeave}
+      className={`hidden lg:block shrink-0 sticky top-[84px] h-[calc(100vh-84px)] z-30 transition-[width] duration-200 ease-out ${
+        collapsed ? 'w-[64px]' : 'w-[256px]'
+      }`}
+    >
+      <div
+        className={`h-full transition-[width] duration-200 ease-out ${
+          collapsed
+            ? railHovered
+              ? 'absolute top-0 left-0 bottom-0 w-[256px] z-40'
+              : 'w-[64px]'
+            : 'w-[256px]'
+        }`}
+      >
+        {railContent}
+      </div>
     </aside>
   );
 }

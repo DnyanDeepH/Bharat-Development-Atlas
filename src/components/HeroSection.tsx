@@ -21,7 +21,7 @@ export default function HeroSection({ onNavigateView }: HeroSectionProps) {
 
   return (
     <section className="bg-white dark:bg-[#111827] border-b border-slate-200 dark:border-slate-800">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-10 lg:pt-8 lg:pb-12 space-y-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-8 sm:pt-6 sm:pb-10 lg:pt-8 lg:pb-12 space-y-6 sm:space-y-8">
         {/* Two-column editorial split with equal stretched height */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
           {/* Left: Authoritative Editorial Framing */}
@@ -40,7 +40,7 @@ export default function HeroSection({ onNavigateView }: HeroSectionProps) {
                 <span>{t.hero.kicker3}</span>
               </div>
 
-              <h1 className="font-serif text-3xl sm:text-4xl lg:text-[3.05rem] font-semibold tracking-tight text-slate-950 dark:text-slate-50 leading-[1.14] max-w-2xl text-balance">
+              <h1 className="font-serif text-[1.95rem] sm:text-4xl lg:text-[3.05rem] font-semibold tracking-tight text-slate-950 dark:text-slate-50 leading-[1.13] max-w-2xl text-balance">
                 {t.hero.headline}
               </h1>
 
@@ -264,7 +264,7 @@ export default function HeroSection({ onNavigateView }: HeroSectionProps) {
                   delay: 0.16 + idx * 0.05,
                   ease: EASE_OUT,
                 }}
-                className="py-5 sm:px-6 first:sm:pl-0 last:sm:pr-0"
+                className="py-4 sm:py-5 sm:px-6 first:sm:pl-0 last:sm:pr-0"
               >
                 <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                   {item.label}

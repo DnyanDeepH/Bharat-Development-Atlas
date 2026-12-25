@@ -12,6 +12,8 @@ import {
 import { STATE_PROFILES, type StateProfile } from '../data/extendedModulesData';
 import {
   CORRIDOR_ROUTES_3D,
+  DEFENCE_BASES_3D,
+  INFRA_HUBS_3D,
   ISRO_GROUND_STATIONS,
   PARLIAMENT_SEATS_BY_ID,
   buildAllBharatStateGeometries,
@@ -19,12 +21,18 @@ import {
   createSatSolarTexture,
   svgToWorldXZ,
   type CorridorRoute3D,
+  type DefenceBase3D,
+  type InfraHub3D,
   type ParsedStateGeometry,
 } from '../utils/bharatGeo3D';
 import type { MapMetricKey } from './IndiaChoroplethMap';
 
 export type SceneViewMode = 'atlas' | 'orbital';
 export type Atlas3DMetricKey = MapMetricKey | 'parliament';
+
+export type SelectedLandmark3D =
+  | { kind: 'infra'; item: InfraHub3D }
+  | { kind: 'defence'; item: DefenceBase3D };
 
 export interface Bharat3DSceneProps {
   metric: Atlas3DMetricKey;
@@ -36,14 +44,19 @@ export interface Bharat3DSceneProps {
   showSatellites: boolean;
   showIsroLinks: boolean;
   showCorridors: boolean;
+  showInfraHubs: boolean;
+  showDefenceBases: boolean;
   selectedCorridorId: string | null;
   onSelectCorridor: (id: string | null) => void;
+  selectedLandmarkId: string | null;
+  onSelectLandmark: (landmark: SelectedLandmark3D | null) => void;
   showLabels: boolean;
   showGraticule: boolean;
   autoOrbit: boolean;
   resetCounter: number;
   focusRequest: { id: string; nonce: number } | null;
   corridorFocusRequest?: { id: string; nonce: number } | null;
+  nodeFocusRequest?: { x: number; z: number; nonce: number } | null;
   captureRef?: MutableRefObject<(() => string | null) | null>;
   isDark: boolean;
   isSoftwareGl: boolean;
@@ -956,6 +969,262 @@ function MegaProjectCorridors({
   );
 }
 
+// Sculptural 3D Landmark Layer: Major Airports, Seaports & Renewable Solar Parks
+function InfraHubPins({
+  visible,
+  selectedLandmarkId,
+  onSelectLandmark,
+  isDark,
+}: {
+  visible: boolean;
+  selectedLandmarkId: string | null;
+  onSelectLandmark: (landmark: SelectedLandmark3D | null) => void;
+  isDark: boolean;
+}) {
+  if (!visible) return null;
+
+  return (
+    <group>
+      {INFRA_HUBS_3D.map((hub) => {
+        const isSelected = selectedLandmarkId === hub.id;
+        const baseColor =
+          hub.type === 'airport'
+            ? '#38BDF8'
+            : hub.type === 'seaport'
+              ? '#10B981'
+              : '#FBBF24';
+        const height = hub.type === 'solar' ? 1.56 : 1.72;
+        const stemH = height - 0.25;
+
+        return (
+          <group
+            key={hub.id}
+            position={[hub.x, 0, hub.z]}
+            onPointerOver={(e) => {
+              e.stopPropagation();
+              document.body.style.cursor = 'pointer';
+            }}
+            onPointerOut={(e) => {
+              e.stopPropagation();
+              document.body.style.cursor = 'auto';
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelectLandmark(isSelected ? null : { kind: 'infra', item: hub });
+            }}
+          >
+            {/* Slender anchor stem */}
+            <mesh position={[0, 0.25 + stemH / 2, 0]}>
+              <cylinderGeometry args={[0.011, 0.016, stemH, 6]} />
+              <meshStandardMaterial
+                color={isSelected ? '#FFFFFF' : baseColor}
+                metalness={0.55}
+                roughness={0.32}
+                transparent
+                opacity={isSelected ? 0.95 : 0.62}
+              />
+            </mesh>
+
+            {/* Distinct icon silhouette per category */}
+            {hub.type === 'airport' && (
+              <group position={[0, height, 0]}>
+                <mesh rotation={[0, Math.PI / 4, 0]}>
+                  <octahedronGeometry args={[isSelected ? 0.115 : 0.082, 0]} />
+                  <meshStandardMaterial
+                    color={isSelected ? '#FFFFFF' : baseColor}
+                    emissive={baseColor}
+                    emissiveIntensity={isSelected ? 0.9 : 0.45}
+                    roughness={0.22}
+                    metalness={0.45}
+                  />
+                </mesh>
+                <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}>
+                  <ringGeometry args={[0.095, 0.135, 18]} />
+                  <meshBasicMaterial color={baseColor} side={THREE.DoubleSide} transparent opacity={isSelected ? 0.95 : 0.55} />
+                </mesh>
+              </group>
+            )}
+
+            {hub.type === 'seaport' && (
+              <group position={[0, height, 0]}>
+                <mesh>
+                  <cylinderGeometry args={[isSelected ? 0.098 : 0.072, isSelected ? 0.098 : 0.072, 0.06, 6]} />
+                  <meshStandardMaterial
+                    color={isSelected ? '#FFFFFF' : baseColor}
+                    emissive={baseColor}
+                    emissiveIntensity={isSelected ? 0.85 : 0.4}
+                    roughness={0.28}
+                    metalness={0.4}
+                  />
+                </mesh>
+              </group>
+            )}
+
+            {hub.type === 'solar' && (
+              <group position={[0, height, 0]} rotation={[0.35, Math.PI / 6, 0]}>
+                <mesh>
+                  <boxGeometry args={[isSelected ? 0.19 : 0.145, 0.028, isSelected ? 0.14 : 0.105]} />
+                  <meshStandardMaterial
+                    color={isSelected ? '#FEF08A' : '#1E3A8A'}
+                    emissive={baseColor}
+                    emissiveIntensity={isSelected ? 0.95 : 0.5}
+                    roughness={0.2}
+                    metalness={0.55}
+                  />
+                </mesh>
+              </group>
+            )}
+
+            {isSelected && (
+              <Html
+                position={[0, height + 0.3, 0]}
+                center
+                distanceFactor={15}
+                zIndexRange={[18, 0]}
+                style={{ pointerEvents: 'none' }}
+              >
+                <span
+                  className={`px-2 py-0.5 rounded text-[10px] font-semibold whitespace-nowrap border shadow-sm ${
+                    isDark
+                      ? 'bg-[#0B1120] text-slate-100 border-slate-600'
+                      : 'bg-white text-slate-900 border-slate-300'
+                  }`}
+                >
+                  {hub.shortName}
+                </span>
+              </Html>
+            )}
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+// Sculptural 3D Strategic Layer: Defence Commands, IAF Airbases & Naval Bases
+function DefenceBasePins({
+  visible,
+  selectedLandmarkId,
+  onSelectLandmark,
+  isDark,
+}: {
+  visible: boolean;
+  selectedLandmarkId: string | null;
+  onSelectLandmark: (landmark: SelectedLandmark3D | null) => void;
+  isDark: boolean;
+}) {
+  if (!visible) return null;
+
+  return (
+    <group>
+      {DEFENCE_BASES_3D.map((base) => {
+        const isSelected = selectedLandmarkId === base.id;
+        const baseColor =
+          base.type === 'command'
+            ? '#F43F5E'
+            : base.type === 'airbase'
+              ? '#A855F7'
+              : '#06B6D4';
+        const height = base.type === 'command' ? 1.88 : 1.76;
+        const stemH = height - 0.25;
+
+        return (
+          <group
+            key={base.id}
+            position={[base.x, 0, base.z]}
+            onPointerOver={(e) => {
+              e.stopPropagation();
+              document.body.style.cursor = 'pointer';
+            }}
+            onPointerOut={(e) => {
+              e.stopPropagation();
+              document.body.style.cursor = 'auto';
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelectLandmark(isSelected ? null : { kind: 'defence', item: base });
+            }}
+          >
+            {/* Slender command mast */}
+            <mesh position={[0, 0.25 + stemH / 2, 0]}>
+              <cylinderGeometry args={[0.012, 0.018, stemH, 6]} />
+              <meshStandardMaterial
+                color={isSelected ? '#FFFFFF' : baseColor}
+                metalness={0.62}
+                roughness={0.3}
+                transparent
+                opacity={isSelected ? 0.96 : 0.68}
+              />
+            </mesh>
+
+            {/* Distinct beacon geometry per branch */}
+            {base.type === 'command' && (
+              <mesh position={[0, height, 0]}>
+                <dodecahedronGeometry args={[isSelected ? 0.118 : 0.088, 0]} />
+                <meshStandardMaterial
+                  color={isSelected ? '#FFFFFF' : baseColor}
+                  emissive={baseColor}
+                  emissiveIntensity={isSelected ? 0.92 : 0.48}
+                  roughness={0.22}
+                  metalness={0.5}
+                />
+              </mesh>
+            )}
+
+            {base.type === 'airbase' && (
+              <mesh position={[0, height, 0]}>
+                <coneGeometry args={[isSelected ? 0.095 : 0.072, isSelected ? 0.2 : 0.15, 4]} />
+                <meshStandardMaterial
+                  color={isSelected ? '#FFFFFF' : baseColor}
+                  emissive={baseColor}
+                  emissiveIntensity={isSelected ? 0.9 : 0.46}
+                  roughness={0.24}
+                  metalness={0.48}
+                />
+              </mesh>
+            )}
+
+            {base.type === 'naval' && (
+              <group position={[0, height, 0]}>
+                <mesh rotation={[Math.PI / 2, 0, 0]}>
+                  <torusGeometry args={[isSelected ? 0.082 : 0.062, 0.022, 8, 16]} />
+                  <meshStandardMaterial
+                    color={isSelected ? '#FFFFFF' : baseColor}
+                    emissive={baseColor}
+                    emissiveIntensity={isSelected ? 0.9 : 0.44}
+                    roughness={0.25}
+                    metalness={0.45}
+                  />
+                </mesh>
+              </group>
+            )}
+
+            {isSelected && (
+              <Html
+                position={[0, height + 0.32, 0]}
+                center
+                distanceFactor={15}
+                zIndexRange={[18, 0]}
+                style={{ pointerEvents: 'none' }}
+              >
+                <span
+                  className={`px-2 py-0.5 rounded text-[10px] font-semibold whitespace-nowrap border shadow-sm ${
+                    isDark
+                      ? 'bg-[#0B1120] text-slate-100 border-rose-500/70'
+                      : 'bg-white text-slate-900 border-rose-400'
+                  }`}
+                >
+                  {base.shortName}
+                </span>
+              </Html>
+            )}
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
 // Exposes synchronous WebGL PNG capture without enabling preserveDrawingBuffer
 function SnapshotBridge({
   captureRef,
@@ -976,13 +1245,14 @@ function SnapshotBridge({
   return null;
 }
 
-// Camera Controller smoothly damping between Atlas, Orbital, Focus-State, and Corridor views
+// Camera Controller smoothly damping between Atlas, Orbital, Focus-State, Corridor, and Landmark views
 function CameraRig({
   viewMode,
   autoOrbit,
   resetCounter,
   focusRequest,
   corridorFocusRequest,
+  nodeFocusRequest,
   parsedStates,
   isSoftwareGl,
 }: {
@@ -991,6 +1261,7 @@ function CameraRig({
   resetCounter: number;
   focusRequest: { id: string; nonce: number } | null;
   corridorFocusRequest?: { id: string; nonce: number } | null;
+  nodeFocusRequest?: { x: number; z: number; nonce: number } | null;
   parsedStates: ParsedStateGeometry[];
   isSoftwareGl: boolean;
 }) {
@@ -1001,6 +1272,7 @@ function CameraRig({
   const lastResetRef = useRef(resetCounter);
   const lastFocusNonceRef = useRef(focusRequest?.nonce ?? 0);
   const lastCorridorNonceRef = useRef(corridorFocusRequest?.nonce ?? 0);
+  const lastNodeNonceRef = useRef(nodeFocusRequest?.nonce ?? 0);
 
   useEffect(() => {
     if (viewMode !== lastViewRef.current || resetCounter !== lastResetRef.current) {
@@ -1048,6 +1320,15 @@ function CameraRig({
       }
     }
   }, [corridorFocusRequest]);
+
+  useEffect(() => {
+    if (nodeFocusRequest && nodeFocusRequest.nonce !== lastNodeNonceRef.current) {
+      lastNodeNonceRef.current = nodeFocusRequest.nonce;
+      _targetLook.set(nodeFocusRequest.x, 1.35, nodeFocusRequest.z);
+      _targetCam.set(nodeFocusRequest.x + 0.85, 4.9, nodeFocusRequest.z + 4.4);
+      tweeningRef.current = true;
+    }
+  }, [nodeFocusRequest]);
 
   useFrame((_, rawDelta) => {
     const controls = controlsRef.current;
@@ -1219,6 +1500,22 @@ function InnerBharatScene(props: Bharat3DSceneProps) {
         isDark={isDark}
       />
 
+      {/* Major Airports, Seaports & Renewable Solar Parks */}
+      <InfraHubPins
+        visible={props.showInfraHubs}
+        selectedLandmarkId={props.selectedLandmarkId}
+        onSelectLandmark={props.onSelectLandmark}
+        isDark={isDark}
+      />
+
+      {/* Defence Commands, IAF Airbases & Naval Bases */}
+      <DefenceBasePins
+        visible={props.showDefenceBases}
+        selectedLandmarkId={props.selectedLandmarkId}
+        onSelectLandmark={props.onSelectLandmark}
+        isDark={isDark}
+      />
+
       {/* ISRO Orbiting Fleet & Ground Station Downlinks */}
       <IsroOrbitalFleet
         solarTex={solarTex}
@@ -1236,6 +1533,7 @@ function InnerBharatScene(props: Bharat3DSceneProps) {
         resetCounter={props.resetCounter}
         focusRequest={props.focusRequest}
         corridorFocusRequest={props.corridorFocusRequest}
+        nodeFocusRequest={props.nodeFocusRequest}
         parsedStates={parsedStates}
         isSoftwareGl={props.isSoftwareGl}
       />

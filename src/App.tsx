@@ -11,6 +11,7 @@ import OverviewHub, { type Overview3DLaunchOptions } from './components/Overview
 import GlobalSearchModal, { type SearchHit } from './components/GlobalSearchModal';
 
 const Bharat3DMapModal = lazy(() => import('./components/Bharat3DMapModal'));
+const FinancialPulseSection = lazy(() => import('./components/FinancialPulseSection'));
 import PolicyNewsSection from './components/PolicyNewsSection';
 import TimeMachineSection from './components/TimeMachineSection';
 import TimeSeriesExplorer from './components/TimeSeriesExplorer';
@@ -59,6 +60,7 @@ const WORKSPACE_SUBMODULES: Record<
     title: 'National Data, Time-Machine, Digital Stack (DPI) & Workforce',
     modules: [
       { id: 'time-machine', label: '2014–2026 Time Machine' },
+      { id: 'financial-pulse', label: 'Financial & Economic Pulse' },
       { id: 'time-series', label: 'Growth Trajectories' },
       { id: 'indicator-ledger', label: '22-Indicator Ledger' },
       { id: 'dpi-dashboard', label: 'Digital Stack (DPI)' },
@@ -251,11 +253,12 @@ function AtlasContent() {
   const [exportNotice, setExportNotice] = useState<string | null>(null);
   const [linkCopied, setLinkCopied] = useState<boolean>(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
+    if (typeof window === 'undefined') return true;
     try {
-      return window.localStorage.getItem('bda_sidebar_collapsed') === '1';
+      const saved = window.localStorage.getItem('bda_sidebar_pinned');
+      return saved === '1' ? false : true;
     } catch {
-      return false;
+      return true;
     }
   });
   const [modal3DConfig, setModal3DConfig] = useState<{
@@ -279,7 +282,7 @@ function AtlasContent() {
     setSidebarCollapsed((prev) => {
       const next = !prev;
       try {
-        window.localStorage.setItem('bda_sidebar_collapsed', next ? '1' : '0');
+        window.localStorage.setItem('bda_sidebar_pinned', next ? '0' : '1');
       } catch {
         // ignore storage errors
       }
@@ -542,6 +545,25 @@ function AtlasContent() {
         return <PolicyNewsSection />;
       case 'time-machine':
         return <TimeMachineSection />;
+      case 'financial-pulse':
+        return (
+          <Suspense
+            fallback={
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-5">
+                <div className="h-8 w-72 rounded-lg bg-slate-200/80 dark:bg-slate-800" />
+                <div className="h-10 w-full rounded-xl bg-slate-200/70 dark:bg-slate-800" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                  <div className="h-44 rounded-xl bg-slate-200/70 dark:bg-slate-800" />
+                  <div className="h-44 rounded-xl bg-slate-200/70 dark:bg-slate-800" />
+                  <div className="h-44 rounded-xl bg-slate-200/70 dark:bg-slate-800" />
+                  <div className="h-44 rounded-xl bg-slate-200/70 dark:bg-slate-800" />
+                </div>
+              </div>
+            }
+          >
+            <FinancialPulseSection />
+          </Suspense>
+        );
       case 'time-series':
         return <TimeSeriesExplorer />;
       case 'indicator-ledger':

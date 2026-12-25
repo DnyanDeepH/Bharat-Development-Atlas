@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Box } from 'lucide-react';
+import { Box, FileText } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -20,6 +20,7 @@ import { useTheme } from '../context/ThemeContext';
 import IndiaChoroplethMap, { type MapMetricKey } from './IndiaChoroplethMap';
 
 const Bharat3DMapModal = lazy(() => import('./Bharat3DMapModal'));
+const StateReportCardModal = lazy(() => import('./StateReportCardModal'));
 
 const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 const TAB_SPRING = { type: 'spring' as const, stiffness: 440, damping: 34 };
@@ -56,6 +57,7 @@ export default function StateExplorerSection({
     'primary'
   );
   const [show3DModal, setShow3DModal] = useState<boolean>(false);
+  const [showReportModal, setShowReportModal] = useState<boolean>(false);
 
   useEffect(() => {
     if (initialStateId && STATE_PROFILES.some((s) => s.id === initialStateId)) {
@@ -257,6 +259,15 @@ export default function StateExplorerSection({
 
           <button
             type="button"
+            onClick={() => setShowReportModal(true)}
+            className="inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#111827] text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>State Report (PNG/PDF)</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShow3DModal(true)}
             className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#1E3A8A] dark:bg-[#2563EB] text-white hover:bg-[#172E6E] dark:hover:bg-[#1D4ED8] transition-colors whitespace-nowrap cursor-pointer shadow-xs"
           >
@@ -265,6 +276,15 @@ export default function StateExplorerSection({
           </button>
         </div>
       </motion.div>
+
+      {showReportModal && (
+        <Suspense fallback={null}>
+          <StateReportCardModal
+            stateId={primaryState.id}
+            onClose={() => setShowReportModal(false)}
+          />
+        </Suspense>
+      )}
 
       {show3DModal && (
         <Suspense

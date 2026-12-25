@@ -66,6 +66,17 @@ const QUICK_TOOL_HITS: SearchHit[] = [
     subModuleId: 'time-machine',
   },
   {
+    id: 'tool-financial-pulse',
+    category: 'tool',
+    categoryLabel: 'Live Markets & Macro',
+    title: 'Live Financial & Economic Pulse',
+    subtitle: 'NIFTY 50, Sensex, USD/INR, Gold, Brent, Repo Rate, Forex, GST, CapEx, UPI & Trade Balance',
+    stat: 'Live + 2014–26',
+    keywords: 'financial pulse live markets nifty 50 sensex banknifty india vix forex reserves usd inr eur gbp gold brent crude oil repo rate crr slr g-sec bond yield gst direct tax capex upi exports imports cad trade balance',
+    view: 'indicators',
+    subModuleId: 'financial-pulse',
+  },
+  {
     id: 'tool-budget-simulator',
     category: 'tool',
     categoryLabel: 'Simulator',

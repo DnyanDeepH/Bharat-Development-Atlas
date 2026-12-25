@@ -13,6 +13,9 @@
     color: #0F172A;
     background-color: #F8FAFC;
     color-scheme: light;
+    scroll-padding-top: 96px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   html.dark {
@@ -25,6 +28,7 @@
   h1, h2, .font-editorial {
     font-family: var(--font-serif);
     text-wrap: balance;
+    letter-spacing: -0.02em;
   }
 
   .tabular-nums {
@@ -32,9 +36,33 @@
   }
 }
 
+@keyframes bda-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-pulse-marquee {
+  display: flex;
+  width: max-content;
+  animation: bda-marquee 38s linear infinite;
+}
+
+.pulse-marquee-wrapper:hover .animate-pulse-marquee,
+.pulse-marquee-wrapper:focus-within .animate-pulse-marquee {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  .animate-pulse-marquee {
+    animation: none !important;
+    transform: none !important;
   }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -46,7 +74,9 @@
 @media print {
   header,
   footer,
-  #workspace-toolbar {
+  aside,
+  #workspace-toolbar,
+  .print\:hidden {
     display: none !important;
   }
   main {
@@ -54,6 +84,27 @@
   }
   #printable-fact-card {
     box-shadow: none !important;
+    break-inside: avoid;
+  }
+  body:has(#printable-state-report) * {
+    visibility: hidden !important;
+  }
+  body:has(#printable-state-report) #printable-state-report,
+  body:has(#printable-state-report) #printable-state-report * {
+    visibility: visible !important;
+  }
+  #printable-state-report {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+    padding: 20px 24px !important;
     break-inside: avoid;
   }
 }

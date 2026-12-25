@@ -595,3 +595,122 @@ export const PARLIAMENT_SEATS_BY_ID: Record<string, SeatCountEntry> = {
   lakshadweep: { lokSabha: 1, rajyaSabha: 0, total: 1 },
 };
 
+// --- MAJOR STRATEGIC INFRASTRUCTURE HUBS (Airports, Seaports, Renewable Solar Parks) ---
+export type InfraHubType = 'airport' | 'seaport' | 'solar';
+
+export interface InfraHub3D {
+  id: string;
+  stateId: string;
+  type: InfraHubType;
+  shortName: string;
+  name: string;
+  spec: string;
+  role: string;
+  lat: number;
+  lon: number;
+  x: number;
+  z: number;
+}
+
+function makeHub(
+  id: string,
+  stateId: string,
+  type: InfraHubType,
+  shortName: string,
+  name: string,
+  spec: string,
+  role: string,
+  lat: number,
+  lon: number
+): InfraHub3D {
+  const [x, z] = latLonToWorldXZ(lat, lon);
+  return { id, stateId, type, shortName, name, spec, role, lat, lon, x, z };
+}
+
+export const INFRA_HUBS_3D: InfraHub3D[] = [
+  // Major Airports
+  makeHub('air-del', 'delhi', 'airport', 'Delhi IGI (DEL)', 'Indira Gandhi International Airport', '109M+ pax capacity', 'Bharat’s largest aviation & international transit hub', 28.556, 77.1),
+  makeHub('air-dxn', 'uttar-pradesh', 'airport', 'Noida Jewar (DXN)', 'Noida International Greenfield Airport', '4,000+ ha · Phase 1 ready', 'NCR second international hub & cargo gateway', 28.175, 77.61),
+  makeHub('air-bom', 'maharashtra', 'airport', 'Mumbai CSMIA (BOM)', 'Chhatrapati Shivaji Maharaj Int’l Airport', '52M+ pax/yr', 'Financial capital primary international gateway', 19.089, 72.868),
+  makeHub('air-nmi', 'maharashtra', 'airport', 'Navi Mumbai (NMI)', 'Navi Mumbai International Greenfield Airport', '90M ultimate capacity', 'Dual-runway relief airport linked via Atal Setu', 18.993, 73.068),
+  makeHub('air-blr', 'karnataka', 'airport', 'Bengaluru BLR', 'Kempegowda International Airport', 'Terminal 2 garden hub', 'Southern tech & aerospace aviation hub', 13.199, 77.706),
+  makeHub('air-hyd', 'telangana', 'airport', 'Hyderabad RGIA', 'Rajiv Gandhi International Airport', 'Aerotropolis & pharma cargo', 'Central-south domestic & global transit hub', 17.24, 78.429),
+  makeHub('air-maa', 'tamil-nadu', 'airport', 'Chennai MAA', 'Chennai International Airport', 'Modernized T2 hub', 'Major Bay of Bengal international & cargo gateway', 12.994, 80.171),
+  makeHub('air-ccu', 'west-bengal', 'airport', 'Kolkata CCU', 'Netaji Subhas Chandra Bose Int’l Airport', 'Eastern & NE hub', 'Primary gateway to Northeast Bharat & Southeast Asia', 22.652, 88.447),
+
+  // Major Seaports
+  makeHub('port-jnpa', 'maharashtra', 'seaport', 'JNPA Mumbai', 'Jawaharlal Nehru Port Authority', '6.4M+ TEU/yr', 'Bharat’s premier container port linked to WDFC', 18.95, 72.95),
+  makeHub('port-vadhavan', 'maharashtra', 'seaport', 'Vadhavan Port', 'Vadhavan Deep-Sea Mega Port', '20m draft · ₹76,220 Cr', 'Future top-10 global container hub under Sagarmala', 19.99, 72.66),
+  makeHub('port-mundra', 'gujarat', 'seaport', 'Mundra Port', 'Mundra Deep-Water Port', '180+ MMT/yr cargo', 'Bharat’s largest commercial container & energy port', 22.74, 69.7),
+  makeHub('port-kandla', 'gujarat', 'seaport', 'Deendayal Kandla', 'Deendayal Port Authority (Kandla)', '132+ MMT/yr', 'Major bulk, crude & green hydrogen export port', 23.003, 70.22),
+  makeHub('port-vizhinjam', 'kerala', 'seaport', 'Vizhinjam Port', 'Vizhinjam Int’l Seaport Thiruvananthapuram', 'Deepwater transshipment', 'Located 10 nm from international east-west shipping lane', 8.375, 76.992),
+  makeHub('port-vizag', 'andhra-pradesh', 'seaport', 'Visakhapatnam Port', 'Visakhapatnam Port Authority', 'East coast deep port', 'Iron ore, energy & container gateway for East Bharat', 17.686, 83.283),
+  makeHub('port-paradip', 'odisha', 'seaport', 'Paradip Port', 'Paradip Port Authority', '145+ MMT/yr', 'Top east-coast bulk cargo & industrial port', 20.264, 86.676),
+
+  // Mega Renewable Solar & Hybrid Parks
+  makeHub('sol-khavda', 'gujarat', 'solar', 'Khavda RE Park', 'Khavda Renewable Energy Park (Kutch)', '30 GW hybrid target', 'World’s largest solar-wind hybrid park in Rann of Kutch', 24.08, 69.73),
+  makeHub('sol-bhadla', 'rajasthan', 'solar', 'Bhadla Solar Park', 'Bhadla Ultra Mega Solar Park', '2.25 GW operational', 'Flagship desert solar complex in Jodhpur district', 27.539, 71.915),
+  makeHub('sol-pavagada', 'karnataka', 'solar', 'Pavagada Solar', 'Pavagada Shakti Sthala Solar Park', '2.05 GW operational', 'Community-leased mega solar park in Tumakuru', 14.236, 77.45),
+  makeHub('sol-kurnool', 'andhra-pradesh', 'solar', 'Kurnool Solar', 'Kurnool Ultra Mega Solar Park', '1.0 GW operational', 'Pioneering single-location solar generation park', 15.681, 78.282),
+  makeHub('sol-rewa', 'madhya-pradesh', 'solar', 'Rewa Ultra Mega', 'Rewa Ultra Mega Solar Park', '750 MW operational', 'Supplies clean traction power to Delhi Metro rail', 24.477, 81.57),
+  makeHub('sol-fatehgarh', 'rajasthan', 'solar', 'Fatehgarh Solar', 'Fatehgarh / Pokhran Green Corridor', '1.5+ GW cluster', 'High-irradiance solar hub feeding northern grid', 26.47, 71.15),
+];
+
+// --- DEFENCE COMMANDS, KEY AIRBASES & NAVAL BASES ---
+export type DefenceBaseType = 'command' | 'airbase' | 'naval';
+
+export interface DefenceBase3D {
+  id: string;
+  stateId: string;
+  type: DefenceBaseType;
+  shortName: string;
+  name: string;
+  spec: string;
+  role: string;
+  lat: number;
+  lon: number;
+  x: number;
+  z: number;
+}
+
+function makeDefence(
+  id: string,
+  stateId: string,
+  type: DefenceBaseType,
+  shortName: string,
+  name: string,
+  spec: string,
+  role: string,
+  lat: number,
+  lon: number
+): DefenceBase3D {
+  const [x, z] = latLonToWorldXZ(lat, lon);
+  return { id, stateId, type, shortName, name, spec, role, lat, lon, x, z };
+}
+
+export const DEFENCE_BASES_3D: DefenceBase3D[] = [
+  // Strategic / Tri-Service & Theatre Commands
+  makeDefence('cmd-del', 'delhi', 'command', 'HQ IDS Delhi', 'Integrated Defence Staff & MoD HQ', 'Tri-Service HQ', 'Central joint military planning & strategic command', 28.613, 77.209),
+  makeDefence('cmd-udhampur', 'jammu-kashmir', 'command', 'Northern Cmd', 'Northern Command HQ (Udhampur)', 'Indian Army', 'Himalayan & Line of Control strategic theatre command', 32.916, 75.142),
+  makeDefence('cmd-chandimandir', 'chandigarh', 'command', 'Western Cmd', 'Western Command HQ (Chandimandir)', 'Indian Army', 'Western plains deterrence & mechanized corps HQ', 30.73, 76.89),
+  makeDefence('cmd-pune', 'maharashtra', 'command', 'Southern Cmd', 'Southern Command HQ (Pune)', 'Indian Army', 'Largest command covering peninsular & desert sectors', 18.52, 73.856),
+  makeDefence('cmd-kolkata', 'west-bengal', 'command', 'Eastern Cmd', 'Eastern Command HQ (Fort William)', 'Indian Army', 'Eastern Himalayan & Northeast frontier command', 22.554, 88.335),
+  makeDefence('cmd-anc', 'andaman-nicobar', 'command', 'ANC Port Blair', 'Andaman & Nicobar Command (ANC)', 'Tri-Service Command', 'Bharat’s first integrated tri-service command guarding Malacca Strait', 11.623, 92.726),
+
+  // Key IAF Airbases
+  makeDefence('af-ambala', 'haryana', 'airbase', 'AFS Ambala', 'Air Force Station Ambala', 'No. 17 Golden Arrows', 'First Rafale multi-role fighter squadron base', 30.368, 76.817),
+  makeDefence('af-hasimara', 'west-bengal', 'airbase', 'AFS Hasimara', 'Air Force Station Hasimara', 'No. 101 Falcons', 'Eastern Rafale detachment securing the Siliguri corridor', 26.697, 89.369),
+  makeDefence('af-jodhpur', 'rajasthan', 'airbase', 'AFS Jodhpur', 'Air Force Station Jodhpur', 'Su-30MKI & LCH Prachand', 'Premier desert airbase & Tarang Shakti host', 26.251, 73.049),
+  makeDefence('af-tezpur', 'assam', 'airbase', 'AFS Tezpur', 'Air Force Station Tezpur', 'Su-30MKI', 'Forward Brahmaputra Valley air superiority base', 26.709, 92.785),
+  makeDefence('af-sulur', 'tamil-nadu', 'airbase', 'AFS Sulur', 'Air Force Station Sulur (Coimbatore)', 'HAL Tejas LCA', 'Indigenous Tejas fighter fleet home base', 11.013, 77.159),
+  makeDefence('af-jamnagar', 'gujarat', 'airbase', 'AFS Jamnagar', 'Air Force Station Jamnagar', 'Jaguar Maritime', 'Western coastal strike & maritime air defence station', 22.465, 70.012),
+
+  // Key Indian Navy Bases
+  makeDefence('nav-karwar', 'karnataka', 'naval', 'INS Kadamba', 'INS Kadamba Naval Base (Karwar)', 'Project Seabird', 'Home port of INS Vikramaditya & western carrier fleet', 14.79, 74.12),
+  makeDefence('nav-mumbai', 'maharashtra', 'naval', 'WNC Mumbai', 'Western Naval Command HQ', 'INS Vikrant / Fleet', 'Arabian Sea carrier strike & submarine operations hub', 18.926, 72.833),
+  makeDefence('nav-vizag', 'andhra-pradesh', 'naval', 'ENC Vizag', 'Eastern Naval Command HQ', 'INS Arihant / Eastern Fleet', 'Bay of Bengal command & strategic submarine base', 17.69, 83.28),
+  makeDefence('nav-kochi', 'kerala', 'naval', 'SNC Kochi', 'Southern Naval Command HQ', 'Training & INS Vikrant refit', 'Indian Navy training command & Cochin Shipyard hub', 9.939, 76.26),
+  makeDefence('nav-baaz', 'andaman-nicobar', 'naval', 'INS Baaz', 'INS Baaz Naval Air Station (Campbell Bay)', 'Great Nicobar', 'Southernmost maritime air watch over Six Degree Channel', 6.996, 93.924),
+];
+
+
